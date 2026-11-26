@@ -25,7 +25,7 @@ class LoginActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_login)
-        
+
         auth = FirebaseAuth.getInstance()
 
         RememberUser = getSharedPreferences("LoginPrefs", Context.MODE_PRIVATE)
@@ -58,8 +58,9 @@ class LoginActivity : AppCompatActivity() {
 
         etPassword.setupPasswordVisibilityToggle()
 
+
         cbRemember.setOnCheckedChangeListener { buttonView, isChecked ->
-            if(isChecked) buttonView.setBackgroundResource(R.drawable.ic_check)
+            if (isChecked) buttonView.setBackgroundResource(R.drawable.bg_social_button_checked)
             else buttonView.setBackgroundResource(R.drawable.bg_social_button)
         }
 
@@ -82,47 +83,54 @@ class LoginActivity : AppCompatActivity() {
                         startActivity(Intent(this, MainActivity::class.java))
                         finish()
                     } else {
-                        Toast.makeText(baseContext, "Authentication failed: ${task.exception?.message}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(
+                            baseContext,
+                            "Authentication failed: ${task.exception?.message}",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 }
         }
     }
-}
 
-fun EditText.setupPasswordVisibilityToggle() {
-    this.setOnTouchListener { _, event ->
-        val drawableEndIndex = 2 //
+    fun EditText.setupPasswordVisibilityToggle() {
+        this.setOnTouchListener { _, event ->
+            val drawableEndIndex = 2 //
 
-        if (event.action == MotionEvent.ACTION_UP) {
-            val drawableEnd = this.compoundDrawables[drawableEndIndex]
-            if (drawableEnd != null) {
-                val tapArea = this.right - this.paddingEnd - drawableEnd.bounds.width()
-                if (event.rawX >= tapArea) {
+            if (event.action == MotionEvent.ACTION_UP) {
+                val drawableEnd = this.compoundDrawables[drawableEndIndex]
+                if (drawableEnd != null) {
+                    val tapArea = this.right - this.paddingEnd - drawableEnd.bounds.width()
+                    if (event.rawX >= tapArea) {
 
-                    val isCurrentlyVisible = this.inputType == (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                        val isCurrentlyVisible =
+                            this.inputType == (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
 
-                    if (isCurrentlyVisible) {
-                        // Hide Password
-                        this.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                        this.setCompoundDrawablesWithIntrinsicBounds(
-                            0, 0, R.drawable.ic_visibility_off, 0
-                        )
-                    } else {
-                        // Show Password
-                        this.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                        this.setCompoundDrawablesWithIntrinsicBounds(
-                            0, 0, R.drawable.ic_visibility, 0
-                        )
+                        if (isCurrentlyVisible) {
+                            // Hide Password
+                            this.inputType =
+                                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                            this.setCompoundDrawablesWithIntrinsicBounds(
+                                0, 0, R.drawable.ic_visibility_off, 0
+                            )
+                        } else {
+                            // Show Password
+                            this.inputType =
+                                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                            this.setCompoundDrawablesWithIntrinsicBounds(
+                                0, 0, R.drawable.ic_visibility, 0
+                            )
+                        }
+
+                        this.typeface = android.graphics.Typeface.DEFAULT
+
+                        this.setSelection(this.text.length)
+
+                        return@setOnTouchListener true
                     }
-
-                    this.typeface = android.graphics.Typeface.DEFAULT
-
-                    this.setSelection(this.text.length)
-
-                    return@setOnTouchListener true
                 }
             }
+            false
         }
-        false
     }
 }

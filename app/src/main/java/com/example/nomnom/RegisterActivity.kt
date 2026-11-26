@@ -3,7 +3,9 @@ package com.example.nomnom
 import android.content.Intent
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
+import android.view.MotionEvent
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -41,13 +43,17 @@ class RegisterActivity : AppCompatActivity() {
         val etPassword = findViewById<EditText>(R.id.etPassword)
         val etConfirmPassword = findViewById<EditText>(R.id.etConfirmPassword)
         val btnCreateAccount = findViewById<LinearLayout>(R.id.btnCreateAccount)
-        val btnBack = findViewById<LinearLayout>(R.id.btnBack)
+        val btnBack = findViewById<android.widget.ImageView>(R.id.btnBack)
 
         val cbLength = findViewById<CheckBox>(R.id.cbLength)
         val cbLowercase = findViewById<CheckBox>(R.id.cbLowercase)
         val cbUppercase = findViewById<CheckBox>(R.id.cbUppercase)
         val cbNumber = findViewById<CheckBox>(R.id.cbNumber)
         val cbSymbol = findViewById<CheckBox>(R.id.cbSymbol)
+
+        btnBack.setOnClickListener {
+            finish()
+        }
 
         etPassword.setupPasswordVisibilityToggle()
         etConfirmPassword.setupPasswordVisibilityToggle()
@@ -65,9 +71,7 @@ class RegisterActivity : AppCompatActivity() {
             }
         })
 
-        btnBack.setOnClickListener {
-            finish()
-        }
+
 
         btnCreateAccount.setOnClickListener {
             val username = etUsername.text.toString()
@@ -124,5 +128,47 @@ class RegisterActivity : AppCompatActivity() {
                 }
         }
 
+    }
+}
+
+// Reusable function to attach the toggle behavior
+fun EditText.setupPasswordVisibilityToggle() {
+    this.setOnTouchListener { _, event ->
+        val drawableEndIndex = 2 // 0=Start, 1=Top, 2=End, 3=Bottom
+
+        if (event.action == MotionEvent.ACTION_UP) {
+            val drawableEnd = this.compoundDrawables[drawableEndIndex]
+            if (drawableEnd != null) {
+                // Check if the tap falls within the bounds of the end drawable
+                val tapArea = this.right - this.paddingEnd - drawableEnd.bounds.width()
+                if (event.rawX >= tapArea) {
+
+                    val isCurrentlyVisible = this.inputType == (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+
+                    if (isCurrentlyVisible) {
+                        // Hide Password
+                        this.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                        this.setCompoundDrawablesWithIntrinsicBounds(
+                            0, 0, R.drawable.ic_visibility_off, 0
+                        )
+                    } else {
+                        // Show Password
+                        this.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                        this.setCompoundDrawablesWithIntrinsicBounds(
+                            0, 0, R.drawable.ic_visibility, 0
+                        )
+                    }
+
+                    // Maintain custom font styling if necessary
+                    this.typeface = android.graphics.Typeface.DEFAULT
+
+                    // Move cursor back to the end of the text
+                    this.setSelection(this.text.length)
+
+                    return@setOnTouchListener true
+                }
+            }
+        }
+        false
     }
 }
