@@ -41,6 +41,7 @@ class RegisterActivity : AppCompatActivity() {
         val etPassword = findViewById<EditText>(R.id.etPassword)
         val etConfirmPassword = findViewById<EditText>(R.id.etConfirmPassword)
         val btnCreateAccount = findViewById<LinearLayout>(R.id.btnCreateAccount)
+        val btnBack = findViewById<LinearLayout>(R.id.btnBack)
 
         val cbLength = findViewById<CheckBox>(R.id.cbLength)
         val cbLowercase = findViewById<CheckBox>(R.id.cbLowercase)
@@ -63,6 +64,10 @@ class RegisterActivity : AppCompatActivity() {
                 cbSymbol.isChecked = p.any { !it.isLetterOrDigit() }
             }
         })
+
+        btnBack.setOnClickListener {
+            finish()
+        }
 
         btnCreateAccount.setOnClickListener {
             val username = etUsername.text.toString()
@@ -103,7 +108,6 @@ class RegisterActivity : AppCompatActivity() {
                                 "email" to email
                             )
                             
-                            // Add a new document with the user's UID as the ID
                             db.collection("users").document(user.uid)
                                 .set(userMap)
                                 .addOnSuccessListener {

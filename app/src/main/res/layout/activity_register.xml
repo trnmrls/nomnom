@@ -50,7 +50,7 @@
                 app:layout_constraintTop_toTopOf="parent" />
 
             <ImageView
-                android:id="@+id/ivHeaderIcon2"
+                android:id="@+id/btnBack"
                 android:layout_width="36dp"
                 android:layout_height="37dp"
                 android:background="@drawable/bg_icon_register"
@@ -338,41 +338,18 @@
             </LinearLayout>
 
             <!-- Terms -->
-            <LinearLayout
-                android:id="@+id/llTerms"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                app:layout_constraintTop_toBottomOf="@id/llConfirmPassword">
-
-                <CheckBox
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_social_button"
-                    android:button="@null" />
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="I agree to the Terms of Service and Privacy Policy."
-                    android:textColor="#898782"
-                    android:textSize="12sp" />
-            </LinearLayout>
 
             <!-- Create Account Button -->
+
             <LinearLayout
                 android:id="@+id/btnCreateAccount"
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
-                android:layout_marginTop="24dp"
                 android:background="@drawable/bg_button"
                 android:gravity="center"
                 android:orientation="horizontal"
-                app:layout_constraintTop_toBottomOf="@id/llTerms">
+                tools:layout_editor_absoluteX="24dp"
+                tools:layout_editor_absoluteY="694dp">
 
                 <TextView
                     android:layout_width="wrap_content"
