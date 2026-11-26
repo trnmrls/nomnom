@@ -33,24 +33,19 @@ class UserProfileActivity : AppCompatActivity() {
             insets
         }
 
-        // UI references
         val tvUsername = findViewById<TextView>(R.id.tvUsername)
         val tvEmail = findViewById<TextView>(R.id.tvEmail)
         val btnLogout = findViewById<LinearLayout>(R.id.btnLogout)
         val btnEditProfile = findViewById<LinearLayout>(R.id.btnEditProfile)
         val rvTopEntries = findViewById<RecyclerView>(R.id.rvTopEntries)
 
-        // Bottom Navigation references
         val navJournal = findViewById<LinearLayout>(R.id.navJournal)
         val navAdd = findViewById<LinearLayout>(R.id.navAdd)
-        // navHome and navAccount could also be wired
 
-        // Setup RecyclerView
         rvTopEntries.layoutManager = LinearLayoutManager(this)
         adapter = TopEntryAdapter(emptyList())
         rvTopEntries.adapter = adapter
 
-        // Fetch User Info initial setup
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser != null) {
             tvEmail.text = currentUser.email

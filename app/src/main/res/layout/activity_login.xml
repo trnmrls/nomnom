@@ -11,9 +11,6 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:padding="15dp">
-       <!-- Top Bar -->
-
-        <!-- Main Card -->
 
         <ImageView
             android:id="@+id/ivLogo"
@@ -74,7 +71,6 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/tvTitle" />
 
-            <!-- Email Field -->
             <TextView
                 android:id="@+id/tvEmailLabel"
                 android:layout_width="wrap_content"
@@ -116,7 +112,6 @@
                     android:textSize="14sp" />
             </LinearLayout>
 
-            <!-- Password Field -->
             <TextView
                 android:id="@+id/tvPasswordLabel"
                 android:layout_width="wrap_content"
@@ -162,7 +157,6 @@
 
             </LinearLayout>
 
-            <!-- Remember me / Forgot password -->
             <LinearLayout
                 android:id="@+id/llOptions"
                 android:layout_width="match_parent"
@@ -198,7 +192,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- Login Button -->
             <LinearLayout
                 android:id="@+id/btnLogin"
                 android:layout_width="match_parent"
@@ -216,7 +209,6 @@
                     android:textColor="#FFFFFF"
                     android:textSize="16sp"
                     android:textStyle="bold" />
-                <!-- simple arrow right vector inline or just use text -> -->
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -226,8 +218,6 @@
                     android:textSize="18sp"
                     android:textStyle="bold" />
             </LinearLayout>
-
-            <!-- Divider -->
 
             <LinearLayout
                 android:id="@+id/llCreateAccount"
@@ -256,8 +246,6 @@
             </LinearLayout>
 
         </androidx.constraintlayout.widget.ConstraintLayout>
-
-        <!-- Footer -->
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

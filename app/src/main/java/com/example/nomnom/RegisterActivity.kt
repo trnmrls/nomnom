@@ -94,9 +94,6 @@ class RegisterActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // Temporary workaround for PERMISSION_DENIED: Disable global duplicate check for now
-            // Just create the user directly.
-            
             auth.createUserWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this) { task ->
                     if (task.isSuccessful) {
@@ -132,15 +129,13 @@ class RegisterActivity : AppCompatActivity() {
     }
 }
 
-// Reusable function to attach the toggle behavior
 fun EditText.setupPasswordVisibilityToggle() {
     this.setOnTouchListener { _, event ->
-        val drawableEndIndex = 2 // 0=Start, 1=Top, 2=End, 3=Bottom
+        val drawableEndIndex = 2
 
         if (event.action == MotionEvent.ACTION_UP) {
             val drawableEnd = this.compoundDrawables[drawableEndIndex]
             if (drawableEnd != null) {
-                // Check if the tap falls within the bounds of the end drawable
                 val tapArea = this.right - this.paddingEnd - drawableEnd.bounds.width()
                 if (event.rawX >= tapArea) {
 
@@ -160,10 +155,8 @@ fun EditText.setupPasswordVisibilityToggle() {
                         )
                     }
 
-                    // Maintain custom font styling if necessary
                     this.typeface = android.graphics.Typeface.DEFAULT
 
-                    // Move cursor back to the end of the text
                     this.setSelection(this.text.length)
 
                     return@setOnTouchListener true

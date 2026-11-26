@@ -24,7 +24,6 @@ class EditProfileActivity : AppCompatActivity() {
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
     
-    // PHOTO PICKER
     private val photoPicker = registerForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
@@ -63,7 +62,6 @@ class EditProfileActivity : AppCompatActivity() {
         
         val tvChangePhoto = findViewById<TextView>(R.id.tvChangePhoto)
 
-        // Pre-fill existing user data
         val user = auth.currentUser
         if (user != null) {
             etEmail.setText(user.email)
@@ -80,14 +78,13 @@ class EditProfileActivity : AppCompatActivity() {
                 }
         }
 
-        // Date Picker for Date of Birth
         etDob.setOnClickListener {
             val calendar = Calendar.getInstance()
             val year = calendar.get(Calendar.YEAR)
             val month = calendar.get(Calendar.MONTH)
             val day = calendar.get(Calendar.DAY_OF_MONTH)
 
-            DatePickerDialog(
+            val datePickerDialog = DatePickerDialog(
                 this,
                 { _, selectedYear, selectedMonth, selectedDay ->
                     etDob.setText("%02d / %02d / %04d".format(selectedDay, selectedMonth + 1, selectedYear))
@@ -95,7 +92,10 @@ class EditProfileActivity : AppCompatActivity() {
                 year,
                 month,
                 day
-            ).show()
+            )
+            // Prevent future dates
+            datePickerDialog.datePicker.maxDate = System.currentTimeMillis()
+            datePickerDialog.show()
         }
 
         btnBack.setOnClickListener { finish() }
@@ -105,7 +105,6 @@ class EditProfileActivity : AppCompatActivity() {
             photoPicker.launch("image/*")
         }
 
-        // Setup password visibility toggles
         etCurrentPassword.setupPasswordVisibilityToggle()
         etNewPassword.setupPasswordVisibilityToggle()
         etConfirmNewPassword.setupPasswordVisibilityToggle()
@@ -122,9 +121,6 @@ class EditProfileActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
 
-                // Temporary workaround for PERMISSION_DENIED: Disable global duplicate check for now
-                // Just save the profile directly.
-                
                 val userUpdates = hashMapOf<String, Any>(
                     "username" to newUsername,
                     "bio" to newBio,
@@ -135,7 +131,6 @@ class EditProfileActivity : AppCompatActivity() {
                 db.collection("users").document(user.uid)
                     .set(userUpdates, com.google.firebase.firestore.SetOptions.merge())
                     .addOnSuccessListener {
-                        // Password change logic (if fields are filled)
                         val currentPass = etCurrentPassword.text.toString()
                         val newPass = etNewPassword.text.toString()
                         val confirmPass = etConfirmNewPassword.text.toString()
@@ -145,9 +140,13 @@ class EditProfileActivity : AppCompatActivity() {
                                 Toast.makeText(this, "Please enter your current password to update it.", Toast.LENGTH_SHORT).show()
                                 return@addOnSuccessListener
                             }
+                            
+                            if (newPass == currentPass) {
+                                Toast.makeText(this, "New password cannot be the same as your current password.", Toast.LENGTH_SHORT).show()
+                                return@addOnSuccessListener
+                            }
 
                             if (newPass == confirmPass) {
-                                // Re-authenticate the user before updating the password
                                 val credential = EmailAuthProvider.getCredential(user.email!!, currentPass)
                                 user.reauthenticate(credential).addOnCompleteListener { reauthTask ->
                                     if (reauthTask.isSuccessful) {

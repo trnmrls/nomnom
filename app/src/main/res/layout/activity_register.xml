@@ -12,12 +12,6 @@
         android:layout_height="wrap_content"
         android:padding="24dp">
 
-        <!-- Top Bar -->
-
-        <!-- Main Card -->
-
-        <!-- Footer -->
-
         <ImageView
             android:id="@+id/ivLogo"
             android:layout_width="112dp"
@@ -99,8 +93,6 @@
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toBottomOf="@id/tvSubtitle" />
-
-            <!-- Username Field -->
 
             <TextView
                 android:id="@+id/tvUsernameLabel"
@@ -336,10 +328,6 @@
                     android:textSize="14sp" />
 
             </LinearLayout>
-
-            <!-- Terms -->
-
-            <!-- Create Account Button -->
 
             <LinearLayout
                 android:id="@+id/btnCreateAccount"
