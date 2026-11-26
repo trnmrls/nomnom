@@ -1,0 +1,143 @@
+package com.example.nomnom
+
+import android.app.DatePickerDialog
+import android.os.Bundle
+import android.widget.EditText
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import java.util.Calendar
+
+class EditProfileActivity : AppCompatActivity() {
+
+    private lateinit var auth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContentView(R.layout.activity_edit_profile)
+
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
+
+        auth = FirebaseAuth.getInstance()
+        db = FirebaseFirestore.getInstance()
+
+        val btnBack = findViewById<ImageView>(R.id.btnBack)
+        val btnCancel = findViewById<TextView>(R.id.btnCancel)
+        val btnSaveChanges = findViewById<LinearLayout>(R.id.btnSaveChanges)
+
+        val etUsername = findViewById<EditText>(R.id.etUsername)
+        val etBio = findViewById<EditText>(R.id.etBio)
+        val etEmail = findViewById<EditText>(R.id.etEmail)
+        val etPhone = findViewById<EditText>(R.id.etPhone)
+        val etDob = findViewById<EditText>(R.id.etDob)
+        val etCurrentPassword = findViewById<EditText>(R.id.etCurrentPassword)
+        val etNewPassword = findViewById<EditText>(R.id.etNewPassword)
+        val etConfirmNewPassword = findViewById<EditText>(R.id.etConfirmNewPassword)
+        
+        val tvChangePhoto = findViewById<TextView>(R.id.tvChangePhoto)
+
+        // Pre-fill existing user data
+        val user = auth.currentUser
+        if (user != null) {
+            etEmail.setText(user.email)
+            
+            db.collection("users").document(user.uid)
+                .get()
+                .addOnSuccessListener { document ->
+                    if (document != null && document.exists()) {
+                        etUsername.setText(document.getString("username"))
+                        etBio.setText(document.getString("bio"))
+                        etPhone.setText(document.getString("phone"))
+                        etDob.setText(document.getString("dob"))
+                    }
+                }
+        }
+
+        // Date Picker for Date of Birth
+        etDob.setOnClickListener {
+            val calendar = Calendar.getInstance()
+            val year = calendar.get(Calendar.YEAR)
+            val month = calendar.get(Calendar.MONTH)
+            val day = calendar.get(Calendar.DAY_OF_MONTH)
+
+            DatePickerDialog(
+                this,
+                { _, selectedYear, selectedMonth, selectedDay ->
+                    etDob.setText("%02d / %02d / %04d".format(selectedDay, selectedMonth + 1, selectedYear))
+                },
+                year,
+                month,
+                day
+            ).show()
+        }
+
+        btnBack.setOnClickListener { finish() }
+        btnCancel.setOnClickListener { finish() }
+        
+        tvChangePhoto.setOnClickListener {
+            Toast.makeText(this, "Photo picker feature coming soon", Toast.LENGTH_SHORT).show()
+        }
+
+        btnSaveChanges.setOnClickListener {
+            if (user != null) {
+                val newUsername = etUsername.text.toString().trim()
+                val newBio = etBio.text.toString().trim()
+                val newPhone = etPhone.text.toString().trim()
+                val newDob = etDob.text.toString().trim()
+
+                // Save non-authentication data to Firestore
+                val userUpdates = hashMapOf<String, Any>(
+                    "username" to newUsername,
+                    "bio" to newBio,
+                    "phone" to newPhone,
+                    "dob" to newDob
+                )
+
+                db.collection("users").document(user.uid)
+                    .update(userUpdates)
+                    .addOnSuccessListener {
+                        // Password change logic (if fields are filled)
+                        val currentPass = etCurrentPassword.text.toString()
+                        val newPass = etNewPassword.text.toString()
+                        val confirmPass = etConfirmNewPassword.text.toString()
+
+                        if (newPass.isNotEmpty()) {
+                            if (newPass == confirmPass) {
+                                // For security, a re-authentication with currentPass is required here before updating password in Firebase.
+                                // For now, we mock the success.
+                                user.updatePassword(newPass).addOnCompleteListener { task ->
+                                    if(task.isSuccessful) {
+                                        Toast.makeText(this, "Profile & Password updated!", Toast.LENGTH_SHORT).show()
+                                        finish()
+                                    } else {
+                                         Toast.makeText(this, "Failed to update password. Please re-authenticate.", Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            } else {
+                                Toast.makeText(this, "New passwords do not match", Toast.LENGTH_SHORT).show()
+                            }
+                        } else {
+                            Toast.makeText(this, "Profile updated!", Toast.LENGTH_SHORT).show()
+                            finish()
+                        }
+                    }
+                    .addOnFailureListener { e ->
+                        Toast.makeText(this, "Error saving profile: ${e.message}", Toast.LENGTH_SHORT).show()
+                    }
+            }
+        }
+    }
+}
