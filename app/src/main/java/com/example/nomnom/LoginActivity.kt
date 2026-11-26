@@ -55,9 +55,13 @@ class LoginActivity : AppCompatActivity() {
         val etPassword = findViewById<EditText>(R.id.etPassword)
         val btnLogin = findViewById<LinearLayout>(R.id.btnLogin)
         val cbRemember = findViewById<CheckBox>(R.id.cbRemember)
+        val tvForgotPassword = findViewById<android.widget.TextView>(R.id.tvForgotPassword)
 
         etPassword.setupPasswordVisibilityToggle()
 
+        tvForgotPassword.setOnClickListener {
+            startActivity(Intent(this, ResetPasswordActivity::class.java))
+        }
 
         cbRemember.setOnCheckedChangeListener { buttonView, isChecked ->
             if (isChecked) buttonView.setBackgroundResource(R.drawable.bg_social_button_checked)
