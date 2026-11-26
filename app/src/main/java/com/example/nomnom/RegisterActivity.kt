@@ -94,6 +94,9 @@ class RegisterActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
+            // Temporary workaround for PERMISSION_DENIED: Disable global duplicate check for now
+            // Just create the user directly.
+            
             auth.createUserWithEmailAndPassword(email, password)
                 .addOnCompleteListener(this) { task ->
                     if (task.isSuccessful) {
@@ -103,10 +106,8 @@ class RegisterActivity : AppCompatActivity() {
                             .build()
                         user?.updateProfile(profileUpdates)?.addOnCompleteListener {
                             
-                            // Initialize Cloud Firestore
                             val db = FirebaseFirestore.getInstance()
                             
-                            // Create a new user with email and username
                             val userMap = hashMapOf(
                                 "username" to username,
                                 "email" to email

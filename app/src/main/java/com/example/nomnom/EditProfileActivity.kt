@@ -2,15 +2,19 @@ package com.example.nomnom
 
 import android.app.DatePickerDialog
 import android.os.Bundle
+import android.text.InputType
+import android.view.MotionEvent
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.firebase.auth.EmailAuthProvider
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Calendar
@@ -19,6 +23,16 @@ class EditProfileActivity : AppCompatActivity() {
 
     private lateinit var auth: FirebaseAuth
     private lateinit var db: FirebaseFirestore
+    
+    // PHOTO PICKER
+    private val photoPicker = registerForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            val ivProfilePic = findViewById<ImageView>(R.id.ivProfilePic)
+            ivProfilePic.setImageURI(uri)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -88,8 +102,13 @@ class EditProfileActivity : AppCompatActivity() {
         btnCancel.setOnClickListener { finish() }
         
         tvChangePhoto.setOnClickListener {
-            Toast.makeText(this, "Photo picker feature coming soon", Toast.LENGTH_SHORT).show()
+            photoPicker.launch("image/*")
         }
+
+        // Setup password visibility toggles
+        etCurrentPassword.setupPasswordVisibilityToggle()
+        etNewPassword.setupPasswordVisibilityToggle()
+        etConfirmNewPassword.setupPasswordVisibilityToggle()
 
         btnSaveChanges.setOnClickListener {
             if (user != null) {
@@ -98,7 +117,14 @@ class EditProfileActivity : AppCompatActivity() {
                 val newPhone = etPhone.text.toString().trim()
                 val newDob = etDob.text.toString().trim()
 
-                // Save non-authentication data to Firestore
+                if (newUsername.isEmpty()) {
+                    Toast.makeText(this, "Username cannot be empty", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+
+                // Temporary workaround for PERMISSION_DENIED: Disable global duplicate check for now
+                // Just save the profile directly.
+                
                 val userUpdates = hashMapOf<String, Any>(
                     "username" to newUsername,
                     "bio" to newBio,
@@ -107,7 +133,7 @@ class EditProfileActivity : AppCompatActivity() {
                 )
 
                 db.collection("users").document(user.uid)
-                    .update(userUpdates)
+                    .set(userUpdates, com.google.firebase.firestore.SetOptions.merge())
                     .addOnSuccessListener {
                         // Password change logic (if fields are filled)
                         val currentPass = etCurrentPassword.text.toString()
@@ -115,15 +141,26 @@ class EditProfileActivity : AppCompatActivity() {
                         val confirmPass = etConfirmNewPassword.text.toString()
 
                         if (newPass.isNotEmpty()) {
+                            if (currentPass.isEmpty()) {
+                                Toast.makeText(this, "Please enter your current password to update it.", Toast.LENGTH_SHORT).show()
+                                return@addOnSuccessListener
+                            }
+
                             if (newPass == confirmPass) {
-                                // For security, a re-authentication with currentPass is required here before updating password in Firebase.
-                                // For now, we mock the success.
-                                user.updatePassword(newPass).addOnCompleteListener { task ->
-                                    if(task.isSuccessful) {
-                                        Toast.makeText(this, "Profile & Password updated!", Toast.LENGTH_SHORT).show()
-                                        finish()
+                                // Re-authenticate the user before updating the password
+                                val credential = EmailAuthProvider.getCredential(user.email!!, currentPass)
+                                user.reauthenticate(credential).addOnCompleteListener { reauthTask ->
+                                    if (reauthTask.isSuccessful) {
+                                        user.updatePassword(newPass).addOnCompleteListener { task ->
+                                            if(task.isSuccessful) {
+                                                Toast.makeText(this, "Profile & Password updated!", Toast.LENGTH_SHORT).show()
+                                                finish()
+                                            } else {
+                                                 Toast.makeText(this, "Failed to update password: ${task.exception?.message}", Toast.LENGTH_LONG).show()
+                                            }
+                                        }
                                     } else {
-                                         Toast.makeText(this, "Failed to update password. Please re-authenticate.", Toast.LENGTH_LONG).show()
+                                        Toast.makeText(this, "Authentication failed. Incorrect current password.", Toast.LENGTH_LONG).show()
                                     }
                                 }
                             } else {

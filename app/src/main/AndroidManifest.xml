@@ -32,7 +32,7 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
         <activity
-            android:name=".MainActivity"
+            android:name=".UserProfileActivity"
             android:exported="false" />
         <activity
             android:name=".ResetPasswordActivity"

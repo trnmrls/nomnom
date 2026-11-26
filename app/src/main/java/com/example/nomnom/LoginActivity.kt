@@ -33,7 +33,7 @@ class LoginActivity : AppCompatActivity() {
 
         if (auth.currentUser != null) {
             if (isRemembered) {
-                startActivity(Intent(this, MainActivity::class.java))
+                startActivity(Intent(this, UserProfileActivity::class.java))
                 finish()
                 return
             } else {
@@ -84,7 +84,7 @@ class LoginActivity : AppCompatActivity() {
                         editor.putBoolean("isRemembered", cbRemember.isChecked)
                         editor.apply()
 
-                        startActivity(Intent(this, MainActivity::class.java))
+                        startActivity(Intent(this, UserProfileActivity::class.java))
                         finish()
                     } else {
                         Toast.makeText(
@@ -94,47 +94,6 @@ class LoginActivity : AppCompatActivity() {
                         ).show()
                     }
                 }
-        }
-    }
-
-    fun EditText.setupPasswordVisibilityToggle() {
-        this.setOnTouchListener { _, event ->
-            val drawableEndIndex = 2 //
-
-            if (event.action == MotionEvent.ACTION_UP) {
-                val drawableEnd = this.compoundDrawables[drawableEndIndex]
-                if (drawableEnd != null) {
-                    val tapArea = this.right - this.paddingEnd - drawableEnd.bounds.width()
-                    if (event.rawX >= tapArea) {
-
-                        val isCurrentlyVisible =
-                            this.inputType == (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
-
-                        if (isCurrentlyVisible) {
-                            // Hide Password
-                            this.inputType =
-                                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                            this.setCompoundDrawablesWithIntrinsicBounds(
-                                0, 0, R.drawable.ic_visibility_off, 0
-                            )
-                        } else {
-                            // Show Password
-                            this.inputType =
-                                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                            this.setCompoundDrawablesWithIntrinsicBounds(
-                                0, 0, R.drawable.ic_visibility, 0
-                            )
-                        }
-
-                        this.typeface = android.graphics.Typeface.DEFAULT
-
-                        this.setSelection(this.text.length)
-
-                        return@setOnTouchListener true
-                    }
-                }
-            }
-            false
         }
     }
 }

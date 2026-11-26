@@ -12,7 +12,6 @@
         android:orientation="vertical"
         android:padding="24dp">
 
-        <!-- Top Bar -->
         <RelativeLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -48,7 +47,6 @@
                 android:layout_centerVertical="true"/>
         </RelativeLayout>
 
-        <!-- Profile Photo -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -296,6 +294,8 @@
                 android:textColor="#2C2B29"
                 android:textColorHint="#9D988F"
                 android:textSize="14sp"
+                android:drawableEnd="@drawable/ic_visibility_off"
+                android:drawablePadding="12dp"
                 android:inputType="textPassword"/>
 
             <TextView
@@ -318,6 +318,8 @@
                 android:textColor="#2C2B29"
                 android:textColorHint="#9D988F"
                 android:textSize="14sp"
+                android:drawableEnd="@drawable/ic_visibility_off"
+                android:drawablePadding="12dp"
                 android:inputType="textPassword"/>
 
             <TextView
@@ -348,6 +350,8 @@
                 android:textColor="#2C2B29"
                 android:textColorHint="#9D988F"
                 android:textSize="14sp"
+                android:drawableEnd="@drawable/ic_visibility_off"
+                android:drawablePadding="12dp"
                 android:inputType="textPassword"/>
         </LinearLayout>
 

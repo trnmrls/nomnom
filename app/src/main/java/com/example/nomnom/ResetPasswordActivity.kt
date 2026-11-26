@@ -3,6 +3,7 @@ package com.example.nomnom
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.MotionEvent
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
