@@ -1,4 +1,3 @@
-
 package com.example.nomnom
 
 import android.net.Uri
@@ -13,93 +12,57 @@ import androidx.recyclerview.widget.RecyclerView
 
 class FoodEntryAdapter(
     private var entries: List<FoodEntry>,
+    private val onItemClick: (FoodEntry) -> Unit,
     private val onDeleteClick: (FoodEntry) -> Unit
 ) : RecyclerView.Adapter<FoodEntryAdapter.FoodViewHolder>() {
 
-    // VIEW HOLDER
-    class FoodViewHolder(view: View) :
-        RecyclerView.ViewHolder(view) {
-
-        val image: ImageView =
-            view.findViewById(R.id.foodImage)
-
-        val name: TextView =
-            view.findViewById(R.id.foodName)
-
-        val category: TextView =
-            view.findViewById(R.id.foodCategory)
-
-        val location: TextView =
-            view.findViewById(R.id.foodLocation)
-
-        val rating: RatingBar =
-            view.findViewById(R.id.foodRating)
-
-        val deleteButton: ImageButton =
-            view.findViewById(R.id.deleteFoodButton)
+    class FoodViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val image: ImageView = view.findViewById(R.id.foodImage)
+        val name: TextView = view.findViewById(R.id.foodName)
+        val category: TextView = view.findViewById(R.id.foodCategory)
+        val location: TextView = view.findViewById(R.id.foodLocation)
+        val rating: RatingBar = view.findViewById(R.id.foodRating)
+        val deleteButton: ImageButton = view.findViewById(R.id.deleteFoodButton)
     }
 
-    // CREATE FOOD CARD
-    override fun onCreateViewHolder(
-        parent: ViewGroup,
-        viewType: Int
-    ): FoodViewHolder {
-
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FoodViewHolder {
         val view = LayoutInflater.from(parent.context)
-            .inflate(
-                R.layout.item_food_entry,
-                parent,
-                false
-            )
-
+            .inflate(R.layout.item_food_entry, parent, false)
         return FoodViewHolder(view)
     }
 
-    // DISPLAY FOOD ENTRY DATA
-    override fun onBindViewHolder(
-        holder: FoodViewHolder,
-        position: Int
-    ) {
-
+    override fun onBindViewHolder(holder: FoodViewHolder, position: Int) {
         val entry = entries[position]
 
-        // DISH NAME
         holder.name.text = entry.name
-
-        // MEAL CATEGORY
         holder.category.text = entry.category.uppercase()
-
-        // LOCATION
         holder.location.text = entry.location
-
-        // STAR RATING
         holder.rating.rating = entry.rating
 
-        // FOOD PHOTO
         holder.image.setImageDrawable(null)
-
-        entry.photoUri?.let { photo ->
-            holder.image.setImageURI(
-                Uri.parse(photo)
-            )
+        if (!entry.photoUri.isNullOrEmpty()) {
+            try {
+                holder.image.setImageURI(Uri.parse(entry.photoUri))
+            } catch (e: Exception) {
+                holder.image.setImageDrawable(null)
+            }
         }
 
-        // DELETE BUTTON
+        // TAP CARD TO EDIT (UPDATE)
+        holder.itemView.setOnClickListener {
+            onItemClick(entry)
+        }
+
+        // TAP TRASH ICON TO DELETE
         holder.deleteButton.setOnClickListener {
             onDeleteClick(entry)
         }
     }
 
-    // NUMBER OF FOOD CARDS
-    override fun getItemCount(): Int {
-        return entries.size
-    }
+    override fun getItemCount(): Int = entries.size
 
-    // UPDATE CARDS FOR SEARCH AND FILTERS
     fun updateEntries(newEntries: List<FoodEntry>) {
-
         entries = newEntries
-
         notifyDataSetChanged()
     }
 }
