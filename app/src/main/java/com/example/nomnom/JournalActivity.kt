@@ -9,30 +9,22 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.addTextChangedListener
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 
 class JournalActivity : AppCompatActivity() {
 
-    // TEMPORARY FRONTEND DATA
-    private val foodEntries = mutableListOf(
-        FoodEntry(
-            id = "1",
-            name = "Truffle Mushroom Risotto",
-            category = "Lunch",
-            location = "Italian Restaurant",
-            rating = 5f
-        ),
-        FoodEntry(
-            id = "2",
-            name = "Pistachio Gelato",
-            category = "Snack",
-            location = "Gelato Shop",
-            rating = 4f
-        )
-    )
+    private val auth = FirebaseAuth.getInstance()
+    private val db = FirebaseFirestore.getInstance()
+    private var entriesListener: ListenerRegistration? = null
+
+    private val foodEntries = mutableListOf<FoodEntry>()
 
     private lateinit var adapter: FoodEntryAdapter
     private lateinit var emptyJournalContainer: View
@@ -44,36 +36,44 @@ class JournalActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_journal)
 
-        // ADD ENTRY NAVIGATION
-        findViewById<Button>(R.id.addMealButton)
-            .setOnClickListener {
-                startActivity(
-                    Intent(this, AddEntryActivity::class.java)
-                )
-            }
-
-        // RECYCLERVIEW
-        val recyclerView =
-            findViewById<RecyclerView>(R.id.foodRecyclerView)
-
-        emptyJournalContainer =
-            findViewById(R.id.emptyJournalContainer)
-
-        adapter = FoodEntryAdapter(emptyList()) { entry ->
-            showDeleteDialog(entry)
+        // CREATE: ADD ENTRY NAVIGATION
+        findViewById<Button>(R.id.addMealButton).setOnClickListener {
+            startActivity(Intent(this, AddEntryActivity::class.java))
         }
 
-        recyclerView.layoutManager =
-            LinearLayoutManager(this)
+        // RECYCLERVIEW
+        val recyclerView = findViewById<RecyclerView>(R.id.foodRecyclerView)
+        emptyJournalContainer = findViewById(R.id.emptyJournalContainer)
 
+        adapter = FoodEntryAdapter(
+            entries = emptyList(),
+            onItemClick = { entry ->
+                // UPDATE: OPEN ADD/EDIT SCREEN WITH EXISTING DATA
+                val intent = Intent(this, AddEntryActivity::class.java).apply {
+                    putExtra("ENTRY_ID", entry.id)
+                    putExtra("ENTRY_NAME", entry.name)
+                    putExtra("ENTRY_CATEGORY", entry.category)
+                    putExtra("ENTRY_LOCATION", entry.location)
+                    putExtra("ENTRY_RATING", entry.rating)
+                    putExtra("ENTRY_DATE", entry.date)
+                    putExtra("ENTRY_TIME", entry.time)
+                    putExtra("ENTRY_PHOTO", entry.photoUri)
+                }
+                startActivity(intent)
+            },
+            onDeleteClick = { entry ->
+                showDeleteDialog(entry)
+            }
+        )
+
+        recyclerView.layoutManager = LinearLayoutManager(this)
         recyclerView.adapter = adapter
 
         // SEARCH BAR
-        findViewById<EditText>(R.id.searchMeals)
-            .addTextChangedListener { text ->
-                searchQuery = text.toString()
-                updateJournal()
-            }
+        findViewById<EditText>(R.id.searchMeals).addTextChangedListener { text ->
+            searchQuery = text.toString()
+            updateJournal()
+        }
 
         // MEAL CATEGORY FILTERS
         setupFilter(R.id.filterAll, "All")
@@ -83,25 +83,61 @@ class JournalActivity : AppCompatActivity() {
         setupFilter(R.id.filterSnack, "Snack")
 
         updateFilterButtons()
-        updateJournal()
+        listenToFirestoreEntries()
     }
 
-    // FILTER BUTTON CLICK LISTENERS
-    private fun setupFilter(
-        buttonId: Int,
-        category: String
-    ) {
-        findViewById<Button>(buttonId)
-            .setOnClickListener {
-                selectedCategory = category
-                updateFilterButtons()
+    // READ: REAL-TIME FIRESTORE LISTENER
+    private fun listenToFirestoreEntries() {
+        val currentUser = auth.currentUser
+        if (currentUser == null) {
+            startActivity(Intent(this, LoginActivity::class.java))
+            finish()
+            return
+        }
+
+        entriesListener = db.collection("users")
+            .document(currentUser.uid)
+            .collection("entries")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Toast.makeText(this, "Error loading entries: ${error.message}", Toast.LENGTH_SHORT).show()
+                    return@addSnapshotListener
+                }
+
+                foodEntries.clear()
+                if (snapshot != null) {
+                    for (doc in snapshot.documents) {
+                        val entry = FoodEntry(
+                            id = doc.id,
+                            name = doc.getString("name") ?: "",
+                            category = doc.getString("category") ?: "",
+                            location = doc.getString("location") ?: "",
+                            rating = (doc.getDouble("rating") ?: 0.0).toFloat(),
+                            photoUri = doc.getString("photoUri"),
+                            date = doc.getString("date") ?: "",
+                            time = doc.getString("time") ?: ""
+                        )
+                        foodEntries.add(entry)
+                    }
+                }
                 updateJournal()
             }
     }
 
-    // UPDATE SELECTED FILTER COLORS
-    private fun updateFilterButtons() {
+    override fun onDestroy() {
+        super.onDestroy()
+        entriesListener?.remove()
+    }
 
+    private fun setupFilter(buttonId: Int, category: String) {
+        findViewById<Button>(buttonId).setOnClickListener {
+            selectedCategory = category
+            updateFilterButtons()
+            updateJournal()
+        }
+    }
+
+    private fun updateFilterButtons() {
         val filters = mapOf(
             R.id.filterAll to "All",
             R.id.filterBreakfast to "Breakfast",
@@ -111,103 +147,63 @@ class JournalActivity : AppCompatActivity() {
         )
 
         filters.forEach { (id, category) ->
-
             val button = findViewById<Button>(id)
             val selected = category == selectedCategory
 
-            button.backgroundTintList =
-                ColorStateList.valueOf(
-                    getColor(
-                        if (selected) R.color.primary
-                        else R.color.card_peach
-                    )
-                )
-
+            button.backgroundTintList = ColorStateList.valueOf(
+                getColor(if (selected) R.color.primary else R.color.card_peach)
+            )
             button.setTextColor(
-                getColor(
-                    if (selected) R.color.white
-                    else R.color.text_primary
-                )
+                getColor(if (selected) R.color.white else R.color.text_primary)
             )
         }
     }
 
-    // SEARCH AND FILTER FOOD ENTRIES
     private fun updateJournal() {
-
         val filteredEntries = foodEntries.filter { entry ->
+            val matchesCategory = selectedCategory == "All" ||
+                    entry.category.equals(selectedCategory, ignoreCase = true)
 
-            val matchesCategory =
-                selectedCategory == "All" ||
-                        entry.category.equals(
-                            selectedCategory,
-                            ignoreCase = true
-                        )
-
-            val matchesSearch =
-                entry.name.contains(
-                    searchQuery,
-                    ignoreCase = true
-                ) ||
-                        entry.location.contains(
-                            searchQuery,
-                            ignoreCase = true
-                        )
+            val matchesSearch = entry.name.contains(searchQuery, ignoreCase = true) ||
+                    entry.location.contains(searchQuery, ignoreCase = true)
 
             matchesCategory && matchesSearch
         }
 
-        // UPDATE RECYCLERVIEW
         adapter.updateEntries(filteredEntries)
-
-        // SHOW OR HIDE EMPTY STATE
-        emptyJournalContainer.visibility =
-            if (filteredEntries.isEmpty()) {
-                View.VISIBLE
-            } else {
-                View.GONE
-            }
+        emptyJournalContainer.visibility = if (filteredEntries.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    // DELETE CONFIRMATION DIALOG
+    // DELETE: REMOVE DOCUMENT FROM FIRESTORE
     private fun showDeleteDialog(entry: FoodEntry) {
-
         val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_delete_entry)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        dialog.requestWindowFeature(
-            Window.FEATURE_NO_TITLE
-        )
+        dialog.findViewById<Button>(R.id.confirmDeleteButton).setOnClickListener {
+            val uid = auth.currentUser?.uid ?: return@setOnClickListener
 
-        dialog.setContentView(
-            R.layout.dialog_delete_entry
-        )
-
-        dialog.window?.setBackgroundDrawableResource(
-            android.R.color.transparent
-        )
-
-        // CONFIRM DELETE
-        dialog.findViewById<Button>(
-            R.id.confirmDeleteButton
-        ).setOnClickListener {
-
-            foodEntries.removeAll {
-                it.id == entry.id
-            }
-
-            updateJournal()
-            dialog.dismiss()
+            db.collection("users")
+                .document(uid)
+                .collection("entries")
+                .document(entry.id)
+                .delete()
+                .addOnSuccessListener {
+                    Toast.makeText(this, "Entry deleted", Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
+                .addOnFailureListener { e ->
+                    Toast.makeText(this, "Failed to delete: ${e.message}", Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                }
         }
 
-        // CANCEL DELETE
-        dialog.findViewById<Button>(
-            R.id.cancelDeleteButton
-        ).setOnClickListener {
+        dialog.findViewById<Button>(R.id.cancelDeleteButton).setOnClickListener {
             dialog.dismiss()
         }
 
         dialog.show()
-
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.88).toInt(),
             WindowManager.LayoutParams.WRAP_CONTENT
