@@ -1,6 +1,7 @@
 package com.example.nomnom
 
-import android.net.Uri
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -42,18 +43,20 @@ class FoodEntryAdapter(
         holder.image.setImageDrawable(null)
         if (!entry.photoUri.isNullOrEmpty()) {
             try {
-                holder.image.setImageURI(Uri.parse(entry.photoUri))
-            } catch (e: Exception) {
+                val bytes = Base64.decode(entry.photoUri, Base64.DEFAULT)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap != null) {
+                    holder.image.setImageBitmap(bitmap)
+                }
+            } catch (_: Exception) {
                 holder.image.setImageDrawable(null)
             }
         }
 
-        // TAP CARD TO EDIT (UPDATE)
         holder.itemView.setOnClickListener {
             onItemClick(entry)
         }
 
-        // TAP TRASH ICON TO DELETE
         holder.deleteButton.setOnClickListener {
             onDeleteClick(entry)
         }
