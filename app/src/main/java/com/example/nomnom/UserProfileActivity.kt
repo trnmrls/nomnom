@@ -49,7 +49,7 @@ class UserProfileActivity : AppCompatActivity() {
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser != null) {
             tvEmail.text = currentUser.email
-            
+
             val db = FirebaseFirestore.getInstance()
 
             db.collection("users").document(currentUser.uid).collection("entries")
@@ -80,8 +80,15 @@ class UserProfileActivity : AppCompatActivity() {
         }
 
         btnLogout.setOnClickListener {
+            getSharedPreferences("LoginPrefs", MODE_PRIVATE)
+                .edit()
+                .putBoolean("isRemembered", false)
+                .apply()
+
             FirebaseAuth.getInstance().signOut()
-            startActivity(Intent(this, LoginActivity::class.java))
+            val intent = Intent(this, LoginActivity::class.java)
+            intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            startActivity(intent)
             finish()
         }
 
@@ -100,10 +107,10 @@ class UserProfileActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        
+
         val tvUsername = findViewById<TextView>(R.id.tvUsername)
-        val tvBio = findViewById<TextView>(R.id.tvBio) 
-        
+        val tvBio = findViewById<TextView>(R.id.tvBio)
+
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser != null) {
             val db = FirebaseFirestore.getInstance()
@@ -113,7 +120,7 @@ class UserProfileActivity : AppCompatActivity() {
                     if (document != null && document.exists()) {
                         val username = document.getString("username") ?: "username"
                         val bio = document.getString("bio") ?: "Collecting good food & little joys."
-                        
+
                         tvUsername.text = username
                         tvBio?.text = bio
                     } else {
