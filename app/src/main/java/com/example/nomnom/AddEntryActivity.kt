@@ -2,8 +2,11 @@ package com.example.nomnom
 
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.util.Base64
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
@@ -18,6 +21,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import java.io.ByteArrayOutputStream
 import java.util.Calendar
 
 class AddEntryActivity : AppCompatActivity() {
@@ -26,17 +30,17 @@ class AddEntryActivity : AppCompatActivity() {
     private val db = FirebaseFirestore.getInstance()
 
     private var editingEntryId: String? = null
-    private var selectedPhotoUri: String? = null
+    private var encodedPhotoBase64: String? = null
 
     private val photoPicker =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri != null) {
-                selectedPhotoUri = uri.toString()
                 val entryPhoto = findViewById<ImageView>(R.id.entryPhoto)
                 val photoPlaceholder = findViewById<LinearLayout>(R.id.photoPlaceholder)
 
                 entryPhoto.setImageURI(uri)
                 photoPlaceholder.visibility = View.GONE
+                encodedPhotoBase64 = compressUriToBase64(uri)
             }
         }
 
@@ -53,17 +57,12 @@ class AddEntryActivity : AppCompatActivity() {
         val ratingDescription = findViewById<TextView>(R.id.ratingDescription)
         val saveButton = findViewById<Button>(R.id.saveEntryButton)
 
-        // BACK BUTTON
-        findViewById<TextView>(R.id.backButton).setOnClickListener {
-            finish()
-        }
+        findViewById<TextView>(R.id.backButton).setOnClickListener { finish() }
 
-        // UPLOAD PHOTO
         findViewById<Button>(R.id.uploadPhotoButton).setOnClickListener {
             photoPicker.launch("image/*")
         }
 
-        // DATE PICKER
         dateInput.setOnClickListener {
             val calendar = Calendar.getInstance()
             DatePickerDialog(
@@ -77,7 +76,6 @@ class AddEntryActivity : AppCompatActivity() {
             ).show()
         }
 
-        // TIME PICKER
         timeInput.setOnClickListener {
             val calendar = Calendar.getInstance()
             TimePickerDialog(
@@ -93,7 +91,6 @@ class AddEntryActivity : AppCompatActivity() {
             ).show()
         }
 
-        // STAR RATING
         ratingBar.rating = 0f
         ratingBar.setOnRatingBarChangeListener { _, rating, _ ->
             ratingDescription.text = when (rating.toInt()) {
@@ -106,7 +103,7 @@ class AddEntryActivity : AppCompatActivity() {
             }
         }
 
-        // CHECK IF EDITING AN EXISTING ENTRY (UPDATE MODE)
+        // UPDATE MODE: PRE-FILL EXISTING FIELDS & PHOTO
         editingEntryId = intent.getStringExtra("ENTRY_ID")
         if (editingEntryId != null) {
             saveButton.text = "Update Entry"
@@ -125,20 +122,52 @@ class AddEntryActivity : AppCompatActivity() {
                 }
             }
 
-            selectedPhotoUri = intent.getStringExtra("ENTRY_PHOTO")
-            if (!selectedPhotoUri.isNullOrEmpty()) {
-                try {
-                    findViewById<ImageView>(R.id.entryPhoto).setImageURI(Uri.parse(selectedPhotoUri))
+            encodedPhotoBase64 = intent.getStringExtra("ENTRY_PHOTO")
+            if (!encodedPhotoBase64.isNullOrEmpty()) {
+                decodeBase64ToBitmap(encodedPhotoBase64!!)?.let { bitmap ->
+                    findViewById<ImageView>(R.id.entryPhoto).setImageBitmap(bitmap)
                     findViewById<LinearLayout>(R.id.photoPlaceholder).visibility = View.GONE
-                } catch (_: Exception) { }
+                }
             }
         }
 
-        // SAVE OR UPDATE TO FIRESTORE
         saveButton.setOnClickListener {
             if (validateEntry()) {
                 saveEntryToFirestore()
             }
+        }
+    }
+
+    private fun compressUriToBase64(uri: Uri): String? {
+        return try {
+            val inputStream = contentResolver.openInputStream(uri) ?: return null
+            val original = BitmapFactory.decodeStream(inputStream)
+            inputStream.close()
+            if (original == null) return null
+
+            val maxDim = 400
+            val scale = minOf(maxDim.toFloat() / original.width, maxDim.toFloat() / original.height, 1f)
+            val resized = Bitmap.createScaledBitmap(
+                original,
+                (original.width * scale).toInt(),
+                (original.height * scale).toInt(),
+                true
+            )
+
+            val outputStream = ByteArrayOutputStream()
+            resized.compress(Bitmap.CompressFormat.JPEG, 70, outputStream)
+            Base64.encodeToString(outputStream.toByteArray(), Base64.DEFAULT)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun decodeBase64ToBitmap(base64Str: String): Bitmap? {
+        return try {
+            val bytes = Base64.decode(base64Str, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        } catch (e: Exception) {
+            null
         }
     }
 
@@ -165,13 +194,12 @@ class AddEntryActivity : AppCompatActivity() {
             "time" to time,
             "location" to location,
             "rating" to rating,
-            "photoUri" to selectedPhotoUri
+            "photoUri" to encodedPhotoBase64
         )
 
         val entriesRef = db.collection("users").document(uid).collection("entries")
 
         if (editingEntryId == null) {
-            // CREATE NEW ENTRY
             entriesRef.add(entryData)
                 .addOnSuccessListener {
                     Toast.makeText(this, "Meal saved!", Toast.LENGTH_SHORT).show()
@@ -181,7 +209,6 @@ class AddEntryActivity : AppCompatActivity() {
                     Toast.makeText(this, "Error saving meal: ${e.message}", Toast.LENGTH_LONG).show()
                 }
         } else {
-            // UPDATE EXISTING ENTRY
             entriesRef.document(editingEntryId!!)
                 .update(entryData)
                 .addOnSuccessListener {
