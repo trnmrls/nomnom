@@ -1,13 +1,17 @@
 package com.example.nomnom
 
 import android.app.DatePickerDialog
+import android.app.Dialog
 import android.app.TimePickerDialog
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.location.Geocoder
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -21,8 +25,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import org.osmdroid.config.Configuration
+import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
 import java.io.ByteArrayOutputStream
 import java.util.Calendar
+import java.util.Locale
 
 class AddEntryActivity : AppCompatActivity() {
 
@@ -46,6 +58,7 @@ class AddEntryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Configuration.getInstance().userAgentValue = packageName
         setContentView(R.layout.activity_add_entry)
 
         val dishNameInput = findViewById<EditText>(R.id.dishNameInput)
@@ -61,6 +74,11 @@ class AddEntryActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.uploadPhotoButton).setOnClickListener {
             photoPicker.launch("image/*")
+        }
+
+        // MAP PICKER FOR LOCATION
+        locationInput.setOnClickListener {
+            showMapPickerDialog(locationInput)
         }
 
         dateInput.setOnClickListener {
@@ -103,7 +121,6 @@ class AddEntryActivity : AppCompatActivity() {
             }
         }
 
-        // UPDATE MODE: PRE-FILL EXISTING FIELDS & PHOTO
         editingEntryId = intent.getStringExtra("ENTRY_ID")
         if (editingEntryId != null) {
             saveButton.text = "Update Entry"
@@ -135,6 +152,91 @@ class AddEntryActivity : AppCompatActivity() {
             if (validateEntry()) {
                 saveEntryToFirestore()
             }
+        }
+    }
+
+    private fun showMapPickerDialog(locationInput: EditText) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_map_picker)
+
+        val mapView = dialog.findViewById<MapView>(R.id.osmMapView)
+        val tvSelectedAddress = dialog.findViewById<TextView>(R.id.tvSelectedAddress)
+        val btnConfirm = dialog.findViewById<Button>(R.id.btnConfirmLocation)
+        val btnCancel = dialog.findViewById<Button>(R.id.btnCancelMap)
+
+        mapView.setTileSource(TileSourceFactory.MAPNIK)
+        mapView.setMultiTouchControls(true)
+
+        // Default center: Metro Manila (14.5995, 120.9842)
+        val defaultPoint = GeoPoint(14.5995, 120.9842)
+        mapView.controller.setZoom(15.0)
+        mapView.controller.setCenter(defaultPoint)
+
+        val marker = Marker(mapView).apply {
+            position = defaultPoint
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            title = "Selected Spot"
+        }
+        mapView.overlays.add(marker)
+
+        var pickedLocationText = ""
+
+        val receiver = object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
+                marker.position = p
+                mapView.invalidate()
+
+                pickedLocationText = resolveAddressFromPoint(p)
+                tvSelectedAddress.text = pickedLocationText
+                return true
+            }
+
+            override fun longPressHelper(p: GeoPoint): Boolean = false
+        }
+        mapView.overlays.add(MapEventsOverlay(receiver))
+
+        btnConfirm.setOnClickListener {
+            if (pickedLocationText.isEmpty()) {
+                Toast.makeText(this, "Tap a spot on the map first", Toast.LENGTH_SHORT).show()
+            } else {
+                locationInput.setText(pickedLocationText)
+                locationInput.error = null
+                mapView.onPause()
+                dialog.dismiss()
+            }
+        }
+
+        btnCancel.setOnClickListener {
+            mapView.onPause()
+            dialog.dismiss()
+        }
+
+        dialog.setOnDismissListener { mapView.onPause() }
+        dialog.show()
+        mapView.onResume()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.92).toInt(),
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun resolveAddressFromPoint(point: GeoPoint): String {
+        return try {
+            @Suppress("DEPRECATION")
+            val addresses = Geocoder(this, Locale.getDefault())
+                .getFromLocation(point.latitude, point.longitude, 1)
+            if (!addresses.isNullOrEmpty()) {
+                val addr = addresses[0]
+                val street = addr.thoroughfare ?: addr.featureName ?: ""
+                val city = addr.locality ?: addr.subAdminArea ?: ""
+                listOf(street, city).filter { it.isNotBlank() }.joinToString(", ")
+                    .ifEmpty { addr.getAddressLine(0) ?: "%.4f, %.4f".format(point.latitude, point.longitude) }
+            } else {
+                "%.4f, %.4f".format(point.latitude, point.longitude)
+            }
+        } catch (_: Exception) {
+            "%.4f, %.4f".format(point.latitude, point.longitude)
         }
     }
 
@@ -249,7 +351,7 @@ class AddEntryActivity : AppCompatActivity() {
             return false
         }
         if (location.text.toString().trim().isEmpty()) {
-            location.error = "Please enter a location"
+            location.error = "Please select a location on the map"
             location.requestFocus()
             return false
         }
