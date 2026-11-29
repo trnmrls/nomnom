@@ -9,22 +9,61 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Tap on the map to pin your food spot"
+        android:text="Search restaurant branch or tap map"
         android:textSize="16sp"
         android:textStyle="bold"
         android:paddingBottom="8dp" />
 
+    <!-- BRANCH SEARCH ROW -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingBottom="8dp">
+
+        <EditText
+            android:id="@+id/etSearchBranch"
+            android:layout_width="0dp"
+            android:layout_height="46dp"
+            android:layout_weight="1"
+            android:hint="e.g. Jollibee Caloocan"
+            android:inputType="text"
+            android:singleLine="true"
+            android:paddingHorizontal="12dp"
+            android:background="@drawable/journal_input_bg" />
+
+        <Button
+            android:id="@+id/btnSearchBranch"
+            android:layout_width="wrap_content"
+            android:layout_height="46dp"
+            android:layout_marginStart="8dp"
+            android:text="Search"
+            android:textAllCaps="false"
+            android:backgroundTint="@color/primary"
+            android:textColor="@color/white" />
+    </LinearLayout>
+
+    <!-- SEARCH RESULTS LIST (APPEARS WHEN SEARCHING) -->
+    <ListView
+        android:id="@+id/lvBranchResults"
+        android:layout_width="match_parent"
+        android:layout_height="130dp"
+        android:visibility="gone"
+        android:dividerHeight="1dp"
+        android:layout_marginBottom="8dp" />
+
+    <!-- INTERACTIVE MAP -->
     <org.osmdroid.views.MapView
         android:id="@+id/osmMapView"
         android:layout_width="match_parent"
-        android:layout_height="340dp" />
+        android:layout_height="260dp" />
 
     <TextView
         android:id="@+id/tvSelectedAddress"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Tap anywhere on the map..."
-        android:textSize="14sp"
+        android:text="Search a restaurant branch above or tap on the map..."
+        android:textSize="13sp"
         android:paddingTop="10dp"
         android:paddingBottom="12dp" />
 
@@ -39,12 +78,16 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Cancel"
+            android:textAllCaps="false"
             android:layout_marginEnd="8dp" />
 
         <Button
             android:id="@+id/btnConfirmLocation"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Use This Location" />
+            android:text="Use This Branch"
+            android:textAllCaps="false"
+            android:backgroundTint="@color/primary"
+            android:textColor="@color/white" />
     </LinearLayout>
 </LinearLayout>
