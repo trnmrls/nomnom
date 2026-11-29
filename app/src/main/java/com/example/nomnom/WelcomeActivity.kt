@@ -3,11 +3,11 @@ package com.example.nomnom
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Button
-import android.widget.LinearLayout
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.bottomnavigation.BottomNavigationView
 
 class WelcomeActivity : AppCompatActivity() {
 
@@ -27,18 +27,33 @@ class WelcomeActivity : AppCompatActivity() {
             finish()
         }
 
-        findViewById<LinearLayout>(R.id.navJournal).setOnClickListener {
-            startActivity(Intent(this, JournalActivity::class.java))
-            finish()
-        }
+        val bottomNavigation = findViewById<BottomNavigationView>(R.id.bottomNavigation)
+        bottomNavigation.selectedItemId = R.id.nav_home
 
-        findViewById<LinearLayout>(R.id.navAdd).setOnClickListener {
-            startActivity(Intent(this, AddEntryActivity::class.java))
+        bottomNavigation.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> true
+                R.id.nav_journal -> {
+                    startActivity(Intent(this, JournalActivity::class.java))
+                    finish()
+                    true
+                }
+                R.id.nav_add -> {
+                    startActivity(Intent(this, AddEntryActivity::class.java))
+                    true
+                }
+                R.id.nav_profile -> {
+                    startActivity(Intent(this, UserProfileActivity::class.java))
+                    finish()
+                    true
+                }
+                else -> false
+            }
         }
+    }
 
-        findViewById<LinearLayout>(R.id.navAccount).setOnClickListener {
-            startActivity(Intent(this, UserProfileActivity::class.java))
-            finish()
-        }
+    override fun onResume() {
+        super.onResume()
+        findViewById<BottomNavigationView>(R.id.bottomNavigation).selectedItemId = R.id.nav_home
     }
 }

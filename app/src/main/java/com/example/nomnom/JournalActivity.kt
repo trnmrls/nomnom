@@ -9,7 +9,6 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -18,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.addTextChangedListener
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -47,24 +47,34 @@ class JournalActivity : AppCompatActivity() {
             insets
         }
 
+        // BOTTOM NAVIGATION BAR
+        val bottomNavigation = findViewById<BottomNavigationView>(R.id.bottomNavigation)
+        bottomNavigation.selectedItemId = R.id.nav_journal
+
+        bottomNavigation.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> {
+                    startActivity(Intent(this, WelcomeActivity::class.java))
+                    finish()
+                    true
+                }
+                R.id.nav_journal -> true
+                R.id.nav_add -> {
+                    startActivity(Intent(this, AddEntryActivity::class.java))
+                    true
+                }
+                R.id.nav_profile -> {
+                    startActivity(Intent(this, UserProfileActivity::class.java))
+                    finish()
+                    true
+                }
+                else -> false
+            }
+        }
+
         // CREATE: ADD ENTRY NAVIGATION
         findViewById<Button>(R.id.addMealButton).setOnClickListener {
             startActivity(Intent(this, AddEntryActivity::class.java))
-        }
-
-        // BOTTOM NAVIGATION BAR
-        findViewById<LinearLayout>(R.id.navHome).setOnClickListener {
-            startActivity(Intent(this, WelcomeActivity::class.java))
-            finish()
-        }
-
-        findViewById<LinearLayout>(R.id.navAdd).setOnClickListener {
-            startActivity(Intent(this, AddEntryActivity::class.java))
-        }
-
-        findViewById<LinearLayout>(R.id.navAccount).setOnClickListener {
-            startActivity(Intent(this, UserProfileActivity::class.java))
-            finish()
         }
 
         // RECYCLERVIEW
@@ -110,6 +120,11 @@ class JournalActivity : AppCompatActivity() {
 
         updateFilterButtons()
         listenToFirestoreEntries()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        findViewById<BottomNavigationView>(R.id.bottomNavigation).selectedItemId = R.id.nav_journal
     }
 
     // READ: REAL-TIME FIRESTORE LISTENER

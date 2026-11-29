@@ -10,6 +10,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.bottomnavigation.BottomNavigationView
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 
@@ -39,9 +40,29 @@ class UserProfileActivity : AppCompatActivity() {
         val btnEditProfile = findViewById<LinearLayout>(R.id.btnEditProfile)
         val rvTopEntries = findViewById<RecyclerView>(R.id.rvTopEntries)
 
-        val navHome = findViewById<LinearLayout>(R.id.navHome)
-        val navJournal = findViewById<LinearLayout>(R.id.navJournal)
-        val navAdd = findViewById<LinearLayout>(R.id.navAdd)
+        val bottomNavigation = findViewById<BottomNavigationView>(R.id.bottomNavigation)
+        bottomNavigation.selectedItemId = R.id.nav_profile
+
+        bottomNavigation.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> {
+                    startActivity(Intent(this, WelcomeActivity::class.java))
+                    finish()
+                    true
+                }
+                R.id.nav_journal -> {
+                    startActivity(Intent(this, JournalActivity::class.java))
+                    finish()
+                    true
+                }
+                R.id.nav_add -> {
+                    startActivity(Intent(this, AddEntryActivity::class.java))
+                    true
+                }
+                R.id.nav_profile -> true
+                else -> false
+            }
+        }
 
         rvTopEntries.layoutManager = LinearLayoutManager(this)
         adapter = TopEntryAdapter(emptyList())
@@ -96,24 +117,12 @@ class UserProfileActivity : AppCompatActivity() {
         btnEditProfile.setOnClickListener {
             startActivity(Intent(this, EditProfileActivity::class.java))
         }
-
-        navHome.setOnClickListener {
-            startActivity(Intent(this, WelcomeActivity::class.java))
-            finish()
-        }
-
-        navJournal.setOnClickListener {
-            startActivity(Intent(this, JournalActivity::class.java))
-            finish()
-        }
-
-        navAdd.setOnClickListener {
-            startActivity(Intent(this, AddEntryActivity::class.java))
-        }
     }
 
     override fun onResume() {
         super.onResume()
+
+        findViewById<BottomNavigationView>(R.id.bottomNavigation).selectedItemId = R.id.nav_profile
 
         val tvUsername = findViewById<TextView>(R.id.tvUsername)
         val tvBio = findViewById<TextView>(R.id.tvBio)
