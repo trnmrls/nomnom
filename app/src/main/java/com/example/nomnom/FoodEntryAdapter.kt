@@ -40,17 +40,20 @@ class FoodEntryAdapter(
         holder.location.text = entry.location
         holder.rating.rating = entry.rating
 
-        holder.image.setImageDrawable(null)
         if (!entry.photoUri.isNullOrEmpty()) {
             try {
                 val bytes = Base64.decode(entry.photoUri, Base64.DEFAULT)
                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                 if (bitmap != null) {
                     holder.image.setImageBitmap(bitmap)
+                } else {
+                    holder.image.setImageResource(android.R.drawable.ic_menu_gallery)
                 }
             } catch (_: Exception) {
-                holder.image.setImageDrawable(null)
+                holder.image.setImageResource(android.R.drawable.ic_menu_gallery)
             }
+        } else {
+            holder.image.setImageResource(android.R.drawable.ic_menu_gallery)
         }
 
         holder.itemView.setOnClickListener {
