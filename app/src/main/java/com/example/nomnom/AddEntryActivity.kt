@@ -12,10 +12,12 @@ import android.util.Base64
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ListView
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.RatingBar
@@ -25,6 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import org.json.JSONArray
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -33,6 +36,9 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.Calendar
 import java.util.Locale
 
@@ -43,6 +49,13 @@ class AddEntryActivity : AppCompatActivity() {
 
     private var editingEntryId: String? = null
     private var encodedPhotoBase64: String? = null
+
+    private data class BranchResult(
+        val displayName: String,
+        val shortName: String,
+        val lat: Double,
+        val lon: Double
+    )
 
     private val photoPicker =
         registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
@@ -76,7 +89,7 @@ class AddEntryActivity : AppCompatActivity() {
             photoPicker.launch("image/*")
         }
 
-        // MAP PICKER FOR LOCATION
+        // MAP & BRANCH SEARCH PICKER FOR LOCATION
         locationInput.setOnClickListener {
             showMapPickerDialog(locationInput)
         }
@@ -160,6 +173,9 @@ class AddEntryActivity : AppCompatActivity() {
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_map_picker)
 
+        val etSearchBranch = dialog.findViewById<EditText>(R.id.etSearchBranch)
+        val btnSearchBranch = dialog.findViewById<Button>(R.id.btnSearchBranch)
+        val lvBranchResults = dialog.findViewById<ListView>(R.id.lvBranchResults)
         val mapView = dialog.findViewById<MapView>(R.id.osmMapView)
         val tvSelectedAddress = dialog.findViewById<TextView>(R.id.tvSelectedAddress)
         val btnConfirm = dialog.findViewById<Button>(R.id.btnConfirmLocation)
@@ -168,27 +184,73 @@ class AddEntryActivity : AppCompatActivity() {
         mapView.setTileSource(TileSourceFactory.MAPNIK)
         mapView.setMultiTouchControls(true)
 
-        // Default center: Metro Manila (14.5995, 120.9842)
-        val defaultPoint = GeoPoint(14.5995, 120.9842)
+        val defaultPoint = GeoPoint(14.6507, 120.9830) // Caloocan / Metro Manila
         mapView.controller.setZoom(15.0)
         mapView.controller.setCenter(defaultPoint)
 
         val marker = Marker(mapView).apply {
             position = defaultPoint
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            title = "Selected Spot"
+            title = "Selected Branch"
         }
         mapView.overlays.add(marker)
 
         var pickedLocationText = ""
+        val branchResults = mutableListOf<BranchResult>()
 
+        // SEARCH RESTAURANT BRANCHES VIA NOMINATIM API
+        btnSearchBranch.setOnClickListener {
+            val query = etSearchBranch.text.toString().trim()
+            if (query.isEmpty()) {
+                etSearchBranch.error = "Enter a restaurant or branch name"
+                return@setOnClickListener
+            }
+
+            btnSearchBranch.isEnabled = false
+            btnSearchBranch.text = "..."
+
+            Thread {
+                val results = searchRestaurantBranches(query)
+                runOnUiThread {
+                    btnSearchBranch.isEnabled = true
+                    btnSearchBranch.text = "Search"
+                    branchResults.clear()
+                    branchResults.addAll(results)
+
+                    if (branchResults.isEmpty()) {
+                        lvBranchResults.visibility = View.GONE
+                        Toast.makeText(this, "No branches found. Try adding the city name.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        val labels = branchResults.map { it.displayName }
+                        lvBranchResults.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
+                        lvBranchResults.visibility = View.VISIBLE
+                    }
+                }
+            }.start()
+        }
+
+        // TAP A BRANCH FROM THE SEARCH RESULTS
+        lvBranchResults.setOnItemClickListener { _, _, position, _ ->
+            val chosen = branchResults[position]
+            val point = GeoPoint(chosen.lat, chosen.lon)
+            marker.position = point
+            marker.title = chosen.shortName
+            mapView.controller.animateTo(point)
+            mapView.controller.setZoom(17.0)
+            mapView.invalidate()
+
+            pickedLocationText = chosen.shortName
+            tvSelectedAddress.text = "Selected: ${chosen.shortName}"
+            lvBranchResults.visibility = View.GONE
+        }
+
+        // ALSO ALLOW MANUAL PIN TAP ON MAP
         val receiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
                 marker.position = p
                 mapView.invalidate()
-
                 pickedLocationText = resolveAddressFromPoint(p)
-                tvSelectedAddress.text = pickedLocationText
+                tvSelectedAddress.text = "Selected: $pickedLocationText"
                 return true
             }
 
@@ -198,7 +260,7 @@ class AddEntryActivity : AppCompatActivity() {
 
         btnConfirm.setOnClickListener {
             if (pickedLocationText.isEmpty()) {
-                Toast.makeText(this, "Tap a spot on the map first", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Search and pick a branch or tap the map first", Toast.LENGTH_SHORT).show()
             } else {
                 locationInput.setText(pickedLocationText)
                 locationInput.error = null
@@ -216,9 +278,40 @@ class AddEntryActivity : AppCompatActivity() {
         dialog.show()
         mapView.onResume()
         dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.92).toInt(),
+            (resources.displayMetrics.widthPixels * 0.94).toInt(),
             WindowManager.LayoutParams.WRAP_CONTENT
         )
+    }
+
+    private fun searchRestaurantBranches(query: String): List<BranchResult> {
+        val list = mutableListOf<BranchResult>()
+        try {
+            val encoded = URLEncoder.encode(query, "UTF-8")
+            val urlStr = "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&addressdetails=1&limit=6&countrycodes=ph&viewbox=120.90,14.80,121.15,14.35"
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                setRequestProperty("User-Agent", packageName)
+                connectTimeout = 8000
+                readTimeout = 8000
+            }
+
+            val response = conn.inputStream.bufferedReader().use { it.readText() }
+            val jsonArray = JSONArray(response)
+
+            for (i in 0 until jsonArray.length()) {
+                val obj = jsonArray.getJSONObject(i)
+                val fullDisplay = obj.getString("display_name")
+                val lat = obj.getString("lat").toDouble()
+                val lon = obj.getString("lon").toDouble()
+
+                val parts = fullDisplay.split(",").map { it.trim() }
+                val conciseName = parts.take(3).joinToString(", ")
+
+                list.add(BranchResult(fullDisplay, conciseName, lat, lon))
+            }
+        } catch (_: Exception) {
+        }
+        return list
     }
 
     private fun resolveAddressFromPoint(point: GeoPoint): String {
