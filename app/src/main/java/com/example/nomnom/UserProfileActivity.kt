@@ -39,6 +39,7 @@ class UserProfileActivity : AppCompatActivity() {
         val btnEditProfile = findViewById<LinearLayout>(R.id.btnEditProfile)
         val rvTopEntries = findViewById<RecyclerView>(R.id.rvTopEntries)
 
+        val navHome = findViewById<LinearLayout>(R.id.navHome)
         val navJournal = findViewById<LinearLayout>(R.id.navJournal)
         val navAdd = findViewById<LinearLayout>(R.id.navAdd)
 
@@ -96,8 +97,14 @@ class UserProfileActivity : AppCompatActivity() {
             startActivity(Intent(this, EditProfileActivity::class.java))
         }
 
+        navHome.setOnClickListener {
+            startActivity(Intent(this, WelcomeActivity::class.java))
+            finish()
+        }
+
         navJournal.setOnClickListener {
             startActivity(Intent(this, JournalActivity::class.java))
+            finish()
         }
 
         navAdd.setOnClickListener {

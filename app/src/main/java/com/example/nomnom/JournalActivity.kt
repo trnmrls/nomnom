@@ -9,6 +9,7 @@ import android.view.Window
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -49,6 +50,21 @@ class JournalActivity : AppCompatActivity() {
         // CREATE: ADD ENTRY NAVIGATION
         findViewById<Button>(R.id.addMealButton).setOnClickListener {
             startActivity(Intent(this, AddEntryActivity::class.java))
+        }
+
+        // BOTTOM NAVIGATION BAR
+        findViewById<LinearLayout>(R.id.navHome).setOnClickListener {
+            startActivity(Intent(this, WelcomeActivity::class.java))
+            finish()
+        }
+
+        findViewById<LinearLayout>(R.id.navAdd).setOnClickListener {
+            startActivity(Intent(this, AddEntryActivity::class.java))
+        }
+
+        findViewById<LinearLayout>(R.id.navAccount).setOnClickListener {
+            startActivity(Intent(this, UserProfileActivity::class.java))
+            finish()
         }
 
         // RECYCLERVIEW
