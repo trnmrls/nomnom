@@ -3,8 +3,10 @@ package com.example.nomnom
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.location.Geocoder
 import android.net.Uri
 import android.os.Bundle
@@ -18,19 +20,20 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.RatingBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import org.json.JSONArray
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
@@ -49,6 +52,7 @@ class AddEntryActivity : AppCompatActivity() {
 
     private var editingEntryId: String? = null
     private var encodedPhotoBase64: String? = null
+    private var selectedMealCategory: String = ""
 
     private data class BranchResult(
         val displayName: String,
@@ -71,17 +75,25 @@ class AddEntryActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().userAgentValue = packageName
+        enableEdgeToEdge()
+        Configuration.getInstance().userAgentValue = "NomNomFoodJournalApp/1.0"
         setContentView(R.layout.activity_add_entry)
 
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+            insets
+        }
+
+        val screenTitle = findViewById<TextView>(R.id.screenTitle)
         val dishNameInput = findViewById<EditText>(R.id.dishNameInput)
-        val mealCategoryGroup = findViewById<RadioGroup>(R.id.mealCategoryGroup)
         val dateInput = findViewById<EditText>(R.id.dateInput)
         val timeInput = findViewById<EditText>(R.id.timeInput)
         val locationInput = findViewById<EditText>(R.id.locationInput)
         val ratingBar = findViewById<RatingBar>(R.id.entryRating)
         val ratingDescription = findViewById<TextView>(R.id.ratingDescription)
         val saveButton = findViewById<Button>(R.id.saveEntryButton)
+        val deleteButton = findViewById<Button>(R.id.deleteEntryButton)
 
         findViewById<TextView>(R.id.backButton).setOnClickListener { finish() }
 
@@ -89,7 +101,8 @@ class AddEntryActivity : AppCompatActivity() {
             photoPicker.launch("image/*")
         }
 
-        // MAP & BRANCH SEARCH PICKER FOR LOCATION
+        setupCategoryPills()
+
         locationInput.setOnClickListener {
             showMapPickerDialog(locationInput)
         }
@@ -130,13 +143,16 @@ class AddEntryActivity : AppCompatActivity() {
                 3 -> "Pretty good!"
                 4 -> "Really delicious!"
                 5 -> "Absolutely delicious!"
-                else -> "Tap a star to rate your meal"
+                else -> "Tap a star to rate"
             }
         }
 
         editingEntryId = intent.getStringExtra("ENTRY_ID")
         if (editingEntryId != null) {
-            saveButton.text = "Update Entry"
+            screenTitle.text = "Edit your meal"
+            saveButton.text = "Save Meal Entry  ✓"
+            deleteButton.visibility = View.VISIBLE
+
             dishNameInput.setText(intent.getStringExtra("ENTRY_NAME") ?: "")
             locationInput.setText(intent.getStringExtra("ENTRY_LOCATION") ?: "")
             dateInput.setText(intent.getStringExtra("ENTRY_DATE") ?: "")
@@ -144,12 +160,9 @@ class AddEntryActivity : AppCompatActivity() {
             ratingBar.rating = intent.getFloatExtra("ENTRY_RATING", 0f)
 
             val existingCategory = intent.getStringExtra("ENTRY_CATEGORY") ?: ""
-            for (i in 0 until mealCategoryGroup.childCount) {
-                val child = mealCategoryGroup.getChildAt(i)
-                if (child is RadioButton && child.text.toString().equals(existingCategory, ignoreCase = true)) {
-                    child.isChecked = true
-                    break
-                }
+            if (existingCategory.isNotEmpty()) {
+                selectedMealCategory = existingCategory
+                updateCategoryPillUI()
             }
 
             encodedPhotoBase64 = intent.getStringExtra("ENTRY_PHOTO")
@@ -159,12 +172,57 @@ class AddEntryActivity : AppCompatActivity() {
                     findViewById<LinearLayout>(R.id.photoPlaceholder).visibility = View.GONE
                 }
             }
+
+            deleteButton.setOnClickListener {
+                val uid = auth.currentUser?.uid ?: return@setOnClickListener
+                db.collection("users").document(uid)
+                    .collection("entries").document(editingEntryId!!)
+                    .delete()
+                    .addOnSuccessListener {
+                        Toast.makeText(this, "Entry deleted", Toast.LENGTH_SHORT).show()
+                        finish()
+                    }
+            }
         }
 
         saveButton.setOnClickListener {
             if (validateEntry()) {
                 saveEntryToFirestore()
             }
+        }
+    }
+
+    private fun setupCategoryPills() {
+        val pillMap = mapOf(
+            R.id.btnCatBreakfast to "Breakfast",
+            R.id.btnCatLunch to "Lunch",
+            R.id.btnCatDinner to "Dinner",
+            R.id.btnCatSnack to "Snack"
+        )
+        pillMap.forEach { (id, category) ->
+            findViewById<Button>(id).setOnClickListener {
+                selectedMealCategory = category
+                updateCategoryPillUI()
+            }
+        }
+    }
+
+    private fun updateCategoryPillUI() {
+        val pillMap = mapOf(
+            R.id.btnCatBreakfast to "Breakfast",
+            R.id.btnCatLunch to "Lunch",
+            R.id.btnCatDinner to "Dinner",
+            R.id.btnCatSnack to "Snack"
+        )
+        pillMap.forEach { (id, category) ->
+            val btn = findViewById<Button>(id)
+            val isSelected = category.equals(selectedMealCategory, ignoreCase = true)
+            btn.backgroundTintList = ColorStateList.valueOf(
+                Color.parseColor(if (isSelected) "#F4E2DA" else "#F5EFEA")
+            )
+            btn.setTextColor(
+                Color.parseColor(if (isSelected) "#C24F3A" else "#6E6A63")
+            )
         }
     }
 
@@ -181,24 +239,35 @@ class AddEntryActivity : AppCompatActivity() {
         val btnConfirm = dialog.findViewById<Button>(R.id.btnConfirmLocation)
         val btnCancel = dialog.findViewById<Button>(R.id.btnCancelMap)
 
-        mapView.setTileSource(TileSourceFactory.MAPNIK)
+        val cleanStreetTileSource = XYTileSource(
+            "CartoVoyager",
+            0,
+            19,
+            256,
+            ".png",
+            arrayOf(
+                "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
+                "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
+                "https://c.basemaps.cartocdn.com/rastertiles/voyager/"
+            )
+        )
+        mapView.setTileSource(cleanStreetTileSource)
         mapView.setMultiTouchControls(true)
 
-        val defaultPoint = GeoPoint(14.6507, 120.9830) // Caloocan / Metro Manila
+        val defaultPoint = GeoPoint(14.6507, 120.9830)
         mapView.controller.setZoom(15.0)
         mapView.controller.setCenter(defaultPoint)
 
         val marker = Marker(mapView).apply {
             position = defaultPoint
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            title = "Selected Branch"
+            title = "Selected Location"
         }
         mapView.overlays.add(marker)
 
         var pickedLocationText = ""
         val branchResults = mutableListOf<BranchResult>()
 
-        // SEARCH RESTAURANT BRANCHES VIA NOMINATIM API
         btnSearchBranch.setOnClickListener {
             val query = etSearchBranch.text.toString().trim()
             if (query.isEmpty()) {
@@ -229,7 +298,6 @@ class AddEntryActivity : AppCompatActivity() {
             }.start()
         }
 
-        // TAP A BRANCH FROM THE SEARCH RESULTS
         lvBranchResults.setOnItemClickListener { _, _, position, _ ->
             val chosen = branchResults[position]
             val point = GeoPoint(chosen.lat, chosen.lon)
@@ -244,7 +312,6 @@ class AddEntryActivity : AppCompatActivity() {
             lvBranchResults.visibility = View.GONE
         }
 
-        // ALSO ALLOW MANUAL PIN TAP ON MAP
         val receiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
                 marker.position = p
@@ -260,7 +327,7 @@ class AddEntryActivity : AppCompatActivity() {
 
         btnConfirm.setOnClickListener {
             if (pickedLocationText.isEmpty()) {
-                Toast.makeText(this, "Search and pick a branch or tap the map first", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Search a branch or tap the map first", Toast.LENGTH_SHORT).show()
             } else {
                 locationInput.setText(pickedLocationText)
                 locationInput.error = null
@@ -290,7 +357,7 @@ class AddEntryActivity : AppCompatActivity() {
             val urlStr = "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&addressdetails=1&limit=6&countrycodes=ph&viewbox=120.90,14.80,121.15,14.35"
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", packageName)
+                setRequestProperty("User-Agent", "NomNomFoodJournalApp/1.0")
                 connectTimeout = 8000
                 readTimeout = 8000
             }
@@ -374,9 +441,6 @@ class AddEntryActivity : AppCompatActivity() {
         }
 
         val name = findViewById<EditText>(R.id.dishNameInput).text.toString().trim()
-        val mealCategoryGroup = findViewById<RadioGroup>(R.id.mealCategoryGroup)
-        val selectedRadio = findViewById<RadioButton>(mealCategoryGroup.checkedRadioButtonId)
-        val category = selectedRadio.text.toString().trim()
         val date = findViewById<EditText>(R.id.dateInput).text.toString().trim()
         val time = findViewById<EditText>(R.id.timeInput).text.toString().trim()
         val location = findViewById<EditText>(R.id.locationInput).text.toString().trim()
@@ -384,7 +448,7 @@ class AddEntryActivity : AppCompatActivity() {
 
         val entryData = hashMapOf<String, Any?>(
             "name" to name,
-            "category" to category,
+            "category" to selectedMealCategory,
             "date" to date,
             "time" to time,
             "location" to location,
@@ -418,7 +482,6 @@ class AddEntryActivity : AppCompatActivity() {
 
     private fun validateEntry(): Boolean {
         val dishName = findViewById<EditText>(R.id.dishNameInput)
-        val mealCategory = findViewById<RadioGroup>(R.id.mealCategoryGroup)
         val date = findViewById<EditText>(R.id.dateInput)
         val time = findViewById<EditText>(R.id.timeInput)
         val location = findViewById<EditText>(R.id.locationInput)
@@ -429,7 +492,7 @@ class AddEntryActivity : AppCompatActivity() {
             dishName.requestFocus()
             return false
         }
-        if (mealCategory.checkedRadioButtonId == -1) {
+        if (selectedMealCategory.isEmpty()) {
             Toast.makeText(this, "Please select a meal category", Toast.LENGTH_SHORT).show()
             return false
         }
