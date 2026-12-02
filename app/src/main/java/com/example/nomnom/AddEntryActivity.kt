@@ -34,6 +34,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipGroup
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import org.json.JSONObject
@@ -42,8 +44,9 @@ import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
 import org.osmdroid.events.ZoomEvent
-import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.MapTileIndex
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
 import java.io.ByteArrayOutputStream
@@ -86,8 +89,8 @@ class AddEntryActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val osmdroidConfig = Configuration.getInstance()
-        osmdroidConfig.userAgentValue = "NomNomFoodJournalApp/2.0"
-        osmdroidConfig.osmdroidTileCache = File(cacheDir, "osmdroid_clean_tiles")
+        osmdroidConfig.userAgentValue = "NomNomFoodJournalApp/3.0"
+        osmdroidConfig.osmdroidTileCache = File(cacheDir, "osmdroid_esri_tiles")
         setContentView(R.layout.activity_add_entry)
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
@@ -103,6 +106,8 @@ class AddEntryActivity : AppCompatActivity() {
         val locationInput = findViewById<EditText>(R.id.locationInput)
         val ratingBar = findViewById<RatingBar>(R.id.entryRating)
         val ratingDescription = findViewById<TextView>(R.id.ratingDescription)
+        val notesInput = findViewById<EditText>(R.id.entryNotesInput)
+        val tagsGroup = findViewById<ChipGroup>(R.id.entryTagsGroup)
         val saveButton = findViewById<Button>(R.id.saveEntryButton)
         val deleteButton = findViewById<Button>(R.id.deleteEntryButton)
 
@@ -169,11 +174,20 @@ class AddEntryActivity : AppCompatActivity() {
             dateInput.setText(intent.getStringExtra("ENTRY_DATE") ?: "")
             timeInput.setText(intent.getStringExtra("ENTRY_TIME") ?: "")
             ratingBar.rating = intent.getFloatExtra("ENTRY_RATING", 0f)
+            notesInput.setText(intent.getStringExtra("ENTRY_NOTES") ?: "")
 
             val existingCategory = intent.getStringExtra("ENTRY_CATEGORY") ?: ""
             if (existingCategory.isNotEmpty()) {
                 selectedMealCategory = existingCategory
                 updateCategoryPillUI()
+            }
+
+            val existingTags = intent.getStringArrayListExtra("ENTRY_TAGS") ?: arrayListOf()
+            for (i in 0 until tagsGroup.childCount) {
+                val chip = tagsGroup.getChildAt(i) as? Chip
+                if (chip != null && existingTags.contains(chip.text.toString())) {
+                    chip.isChecked = true
+                }
             }
 
             encodedPhotoBase64 = intent.getStringExtra("ENTRY_PHOTO")
@@ -239,8 +253,8 @@ class AddEntryActivity : AppCompatActivity() {
 
     private fun showMapPickerDialog(locationInput: EditText) {
         val osmdroidConfig = Configuration.getInstance()
-        osmdroidConfig.userAgentValue = "NomNomFoodJournalApp/2.0"
-        osmdroidConfig.osmdroidTileCache = File(cacheDir, "osmdroid_clean_tiles")
+        osmdroidConfig.userAgentValue = "NomNomFoodJournalApp/3.0"
+        osmdroidConfig.osmdroidTileCache = File(cacheDir, "osmdroid_esri_tiles")
 
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -255,23 +269,26 @@ class AddEntryActivity : AppCompatActivity() {
         val btnConfirm = dialog.findViewById<Button>(R.id.btnConfirmLocation)
         val btnCancel = dialog.findViewById<Button>(R.id.btnCancelMap)
 
-        val cleanStreetTileSource = XYTileSource(
-            "CartoVoyagerClean",
+        // Esri World Street Map: free, zero API key, crisp full-color street map
+        val cleanStreetTileSource = object : OnlineTileSourceBase(
+            "EsriWorldStreetMap",
             0,
             19,
             256,
-            ".png",
-            arrayOf(
-                "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-                "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-                "https://c.basemaps.cartocdn.com/rastertiles/voyager/",
-                "https://d.basemaps.cartocdn.com/rastertiles/voyager/"
-            )
-        )
+            "",
+            arrayOf("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/")
+        ) {
+            override fun getTileURLString(pMapTileIndex: Long): String {
+                val z = MapTileIndex.getZoom(pMapTileIndex)
+                val x = MapTileIndex.getX(pMapTileIndex)
+                val y = MapTileIndex.getY(pMapTileIndex)
+                return "$baseUrl$z/$y/$x"
+            }
+        }
         mapView.setTileSource(cleanStreetTileSource)
         mapView.setMultiTouchControls(true)
 
-        val defaultPoint = GeoPoint(14.6507, 120.9830) // Caloocan / Metro Manila
+        val defaultPoint = GeoPoint(14.6507, 120.9830)
         mapView.controller.setZoom(16.0)
         mapView.controller.setCenter(defaultPoint)
 
@@ -419,7 +436,7 @@ class AddEntryActivity : AppCompatActivity() {
             val urlStr = "https://photon.komoot.io/api/?q=$encoded&lat=14.6507&lon=120.9830&limit=8&lang=en"
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "NomNomFoodJournalApp/2.0")
+                setRequestProperty("User-Agent", "NomNomFoodJournalApp/3.0")
                 connectTimeout = 8000
                 readTimeout = 8000
             }
@@ -522,6 +539,16 @@ class AddEntryActivity : AppCompatActivity() {
         val time = findViewById<EditText>(R.id.timeInput).text.toString().trim()
         val location = findViewById<EditText>(R.id.locationInput).text.toString().trim()
         val rating = findViewById<RatingBar>(R.id.entryRating).rating.toDouble()
+        val notes = findViewById<EditText>(R.id.entryNotesInput).text.toString().trim()
+
+        val tagsGroup = findViewById<ChipGroup>(R.id.entryTagsGroup)
+        val selectedTags = mutableListOf<String>()
+        for (i in 0 until tagsGroup.childCount) {
+            val chip = tagsGroup.getChildAt(i) as? Chip
+            if (chip != null && chip.isChecked) {
+                selectedTags.add(chip.text.toString())
+            }
+        }
 
         val entryData = hashMapOf<String, Any?>(
             "name" to name,
@@ -530,7 +557,9 @@ class AddEntryActivity : AppCompatActivity() {
             "time" to time,
             "location" to location,
             "rating" to rating,
-            "photoUri" to encodedPhotoBase64
+            "photoUri" to encodedPhotoBase64,
+            "notes" to notes,
+            "tags" to selectedTags
         )
 
         val entriesRef = db.collection("users").document(uid).collection("entries")
