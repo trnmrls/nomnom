@@ -67,4 +67,34 @@
         android:layout_height="wrap_content"
         android:text="Search a restaurant branch above or tap on the map..."
         android:textSize="13sp"
-        android:textColor="#6
+        android:textColor="#666666"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="12dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="end">
+
+        <Button
+            android:id="@+id/btnCancelMap"
+            style="?attr/materialButtonOutlinedStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Cancel"
+            android:textAllCaps="false"
+            android:textColor="#666666" />
+
+        <Button
+            android:id="@+id/btnConfirmLocation"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="Confirm"
+            android:textAllCaps="false"
+            android:backgroundTint="#E27D60"
+            android:textColor="@color/white" />
+    </LinearLayout>
+
+</LinearLayout>

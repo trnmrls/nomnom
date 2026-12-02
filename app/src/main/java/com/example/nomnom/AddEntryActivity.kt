@@ -3,7 +3,6 @@ package com.example.nomnom
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -20,6 +19,8 @@ import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.RatingBar
 import android.widget.TextView
 import android.widget.Toast
@@ -85,7 +86,7 @@ class AddEntryActivity : AppCompatActivity() {
             insets
         }
 
-        val screenTitle = findViewById<TextView>(R.id.screenTitle)
+        val screenTitle = findViewById<TextView?>(R.id.screenTitle)
         val dishNameInput = findViewById<EditText>(R.id.dishNameInput)
         val dateInput = findViewById<EditText>(R.id.dateInput)
         val timeInput = findViewById<EditText>(R.id.timeInput)
@@ -93,7 +94,8 @@ class AddEntryActivity : AppCompatActivity() {
         val ratingBar = findViewById<RatingBar>(R.id.entryRating)
         val ratingDescription = findViewById<TextView>(R.id.ratingDescription)
         val saveButton = findViewById<Button>(R.id.saveEntryButton)
-        val deleteButton = findViewById<Button>(R.id.deleteEntryButton)
+        val deleteButton = findViewById<Button?>(R.id.deleteEntryButton)
+        val categoryGroup = findViewById<RadioGroup>(R.id.mealCategoryGroup)
 
         findViewById<TextView>(R.id.backButton).setOnClickListener { finish() }
 
@@ -101,7 +103,15 @@ class AddEntryActivity : AppCompatActivity() {
             photoPicker.launch("image/*")
         }
 
-        setupCategoryPills()
+        categoryGroup?.setOnCheckedChangeListener { _, checkedId ->
+            selectedMealCategory = when (checkedId) {
+                R.id.categoryBreakfast -> "Breakfast"
+                R.id.categoryLunch -> "Lunch"
+                R.id.categoryDinner -> "Dinner"
+                R.id.categorySnack -> "Snack"
+                else -> ""
+            }
+        }
 
         locationInput.setOnClickListener {
             showMapPickerDialog(locationInput)
@@ -149,9 +159,9 @@ class AddEntryActivity : AppCompatActivity() {
 
         editingEntryId = intent.getStringExtra("ENTRY_ID")
         if (editingEntryId != null) {
-            screenTitle.text = "Edit your meal"
+            screenTitle?.text = "Edit your meal"
             saveButton.text = "Save Meal Entry  ✓"
-            deleteButton.visibility = View.VISIBLE
+            deleteButton?.visibility = View.VISIBLE
 
             dishNameInput.setText(intent.getStringExtra("ENTRY_NAME") ?: "")
             locationInput.setText(intent.getStringExtra("ENTRY_LOCATION") ?: "")
@@ -162,7 +172,16 @@ class AddEntryActivity : AppCompatActivity() {
             val existingCategory = intent.getStringExtra("ENTRY_CATEGORY") ?: ""
             if (existingCategory.isNotEmpty()) {
                 selectedMealCategory = existingCategory
-                updateCategoryPillUI()
+                val radioId = when (existingCategory.lowercase(Locale.ROOT)) {
+                    "breakfast" -> R.id.categoryBreakfast
+                    "lunch" -> R.id.categoryLunch
+                    "dinner" -> R.id.categoryDinner
+                    "snack" -> R.id.categorySnack
+                    else -> -1
+                }
+                if (radioId != -1) {
+                    categoryGroup?.check(radioId)
+                }
             }
 
             encodedPhotoBase64 = intent.getStringExtra("ENTRY_PHOTO")
@@ -173,7 +192,7 @@ class AddEntryActivity : AppCompatActivity() {
                 }
             }
 
-            deleteButton.setOnClickListener {
+            deleteButton?.setOnClickListener {
                 val uid = auth.currentUser?.uid ?: return@setOnClickListener
                 db.collection("users").document(uid)
                     .collection("entries").document(editingEntryId!!)
@@ -189,40 +208,6 @@ class AddEntryActivity : AppCompatActivity() {
             if (validateEntry()) {
                 saveEntryToFirestore()
             }
-        }
-    }
-
-    private fun setupCategoryPills() {
-        val pillMap = mapOf(
-            R.id.btnCatBreakfast to "Breakfast",
-            R.id.btnCatLunch to "Lunch",
-            R.id.btnCatDinner to "Dinner",
-            R.id.btnCatSnack to "Snack"
-        )
-        pillMap.forEach { (id, category) ->
-            findViewById<Button>(id).setOnClickListener {
-                selectedMealCategory = category
-                updateCategoryPillUI()
-            }
-        }
-    }
-
-    private fun updateCategoryPillUI() {
-        val pillMap = mapOf(
-            R.id.btnCatBreakfast to "Breakfast",
-            R.id.btnCatLunch to "Lunch",
-            R.id.btnCatDinner to "Dinner",
-            R.id.btnCatSnack to "Snack"
-        )
-        pillMap.forEach { (id, category) ->
-            val btn = findViewById<Button>(id)
-            val isSelected = category.equals(selectedMealCategory, ignoreCase = true)
-            btn.backgroundTintList = ColorStateList.valueOf(
-                Color.parseColor(if (isSelected) "#F4E2DA" else "#F5EFEA")
-            )
-            btn.setTextColor(
-                Color.parseColor(if (isSelected) "#C24F3A" else "#6E6A63")
-            )
         }
     }
 
