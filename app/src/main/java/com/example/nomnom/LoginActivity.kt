@@ -1,14 +1,11 @@
 package com.example.nomnom
 
-import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.os.Bundle
-import android.text.InputType
-import android.view.MotionEvent
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
@@ -16,30 +13,23 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.auth.FirebaseAuth
 
-
 class LoginActivity : AppCompatActivity() {
-    private lateinit var auth: FirebaseAuth
-    private lateinit var RememberUser: SharedPreferences
+
+    private val auth = FirebaseAuth.getInstance()
+
+    override fun onStart() {
+        super.onStart()
+        val prefs = getSharedPreferences("LoginPrefs", MODE_PRIVATE)
+        val isRemembered = prefs.getBoolean("isRemembered", true)
+        if (auth.currentUser != null && isRemembered) {
+            goToHome()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContentView(R.layout.activity_login)
-
-        auth = FirebaseAuth.getInstance()
-
-        RememberUser = getSharedPreferences("LoginPrefs", Context.MODE_PRIVATE)
-        val isRemembered = RememberUser.getBoolean("isRemembered", false)
-
-        if (auth.currentUser != null) {
-            if (isRemembered) {
-                startActivity(Intent(this, UserProfileActivity::class.java))
-                finish()
-                return
-            } else {
-                auth.signOut()
-            }
-        }
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -47,53 +37,56 @@ class LoginActivity : AppCompatActivity() {
             insets
         }
 
-        findViewById<LinearLayout>(R.id.llCreateAccount)?.setOnClickListener {
-            startActivity(Intent(this, RegisterActivity::class.java))
-        }
-
         val etEmail = findViewById<EditText>(R.id.etEmail)
         val etPassword = findViewById<EditText>(R.id.etPassword)
-        val btnLogin = findViewById<LinearLayout>(R.id.btnLogin)
         val cbRemember = findViewById<CheckBox>(R.id.cbRemember)
-        val tvForgotPassword = findViewById<android.widget.TextView>(R.id.tvForgotPassword)
-
-        etPassword.setupPasswordVisibilityToggle()
-
-        tvForgotPassword.setOnClickListener {
-            startActivity(Intent(this, ResetPasswordActivity::class.java))
-        }
-
-        cbRemember.setOnCheckedChangeListener { buttonView, isChecked ->
-            if (isChecked) buttonView.setBackgroundResource(R.drawable.bg_social_button_checked)
-            else buttonView.setBackgroundResource(R.drawable.bg_social_button)
-        }
+        val btnLogin = findViewById<LinearLayout>(R.id.btnLogin)
+        val tvForgotPassword = findViewById<TextView>(R.id.tvForgotPassword)
+        val llCreateAccount = findViewById<LinearLayout>(R.id.llCreateAccount)
 
         btnLogin.setOnClickListener {
-            val email = etEmail.text.toString()
-            val password = etPassword.text.toString()
+            val email = etEmail.text.toString().trim()
+            val password = etPassword.text.toString().trim()
 
-            if (email.isEmpty() || password.isEmpty()) {
-                Toast.makeText(this, "Please fill in all fields", Toast.LENGTH_SHORT).show()
+            if (email.isEmpty()) {
+                etEmail.error = "Please enter your email"
+                etEmail.requestFocus()
+                return@setOnClickListener
+            }
+            if (password.isEmpty()) {
+                etPassword.error = "Please enter your password"
+                etPassword.requestFocus()
                 return@setOnClickListener
             }
 
+            btnLogin.isEnabled = false
             auth.signInWithEmailAndPassword(email, password)
-                .addOnCompleteListener(this) { task ->
-                    if (task.isSuccessful) {
-                        val editor = RememberUser.edit()
-                        editor.putBoolean("isRemembered", cbRemember.isChecked)
-                        editor.apply()
-
-                        startActivity(Intent(this, UserProfileActivity::class.java))
-                        finish()
-                    } else {
-                        Toast.makeText(
-                            baseContext,
-                            "Authentication failed: ${task.exception?.message}",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                .addOnSuccessListener {
+                    getSharedPreferences("LoginPrefs", MODE_PRIVATE)
+                        .edit()
+                        .putBoolean("isRemembered", cbRemember.isChecked)
+                        .apply()
+                    goToHome()
+                }
+                .addOnFailureListener { e ->
+                    btnLogin.isEnabled = true
+                    Toast.makeText(this, "Login failed: ${e.message}", Toast.LENGTH_LONG).show()
                 }
         }
+
+        tvForgotPassword?.setOnClickListener {
+            startActivity(Intent(this, ResetPasswordActivity::class.java))
+        }
+
+        llCreateAccount?.setOnClickListener {
+            startActivity(Intent(this, RegisterActivity::class.java))
+        }
+    }
+
+    private fun goToHome() {
+        val intent = Intent(this, WelcomeActivity::class.java)
+        intent.flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        startActivity(intent)
+        finish()
     }
 }
