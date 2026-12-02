@@ -250,6 +250,7 @@
         app:itemIconTint="@color/bottom_nav_colors"
         app:itemTextColor="@color/bottom_nav_colors"
         app:itemActiveIndicatorStyle="@style/NomNomNavIndicator"
+        app:itemRippleColor="#F4E2DA"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/bottom_nav_menu"
         app:layout_constraintBottom_toBottomOf="parent" />

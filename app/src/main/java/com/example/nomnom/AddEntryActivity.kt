@@ -1,45 +1,53 @@
 package com.example.nomnom
 
+import android.Manifest
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.location.Geocoder
+import android.location.LocationManager
 import android.net.Uri
 import android.os.Bundle
 import android.util.Base64
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.RatingBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
-import org.json.JSONArray
+import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.MapEventsOverlay
-import org.osmdroid.views.overlay.Marker
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -77,7 +85,9 @@ class AddEntryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        Configuration.getInstance().userAgentValue = "NomNomFoodJournalApp/1.0"
+        val osmdroidConfig = Configuration.getInstance()
+        osmdroidConfig.userAgentValue = "NomNomFoodJournalApp/2.0"
+        osmdroidConfig.osmdroidTileCache = File(cacheDir, "osmdroid_clean_tiles")
         setContentView(R.layout.activity_add_entry)
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content)) { v, insets ->
@@ -86,7 +96,7 @@ class AddEntryActivity : AppCompatActivity() {
             insets
         }
 
-        val screenTitle = findViewById<TextView?>(R.id.screenTitle)
+        val screenTitle = findViewById<TextView>(R.id.screenTitle)
         val dishNameInput = findViewById<EditText>(R.id.dishNameInput)
         val dateInput = findViewById<EditText>(R.id.dateInput)
         val timeInput = findViewById<EditText>(R.id.timeInput)
@@ -94,8 +104,7 @@ class AddEntryActivity : AppCompatActivity() {
         val ratingBar = findViewById<RatingBar>(R.id.entryRating)
         val ratingDescription = findViewById<TextView>(R.id.ratingDescription)
         val saveButton = findViewById<Button>(R.id.saveEntryButton)
-        val deleteButton = findViewById<Button?>(R.id.deleteEntryButton)
-        val categoryGroup = findViewById<RadioGroup>(R.id.mealCategoryGroup)
+        val deleteButton = findViewById<Button>(R.id.deleteEntryButton)
 
         findViewById<TextView>(R.id.backButton).setOnClickListener { finish() }
 
@@ -103,15 +112,7 @@ class AddEntryActivity : AppCompatActivity() {
             photoPicker.launch("image/*")
         }
 
-        categoryGroup?.setOnCheckedChangeListener { _, checkedId ->
-            selectedMealCategory = when (checkedId) {
-                R.id.categoryBreakfast -> "Breakfast"
-                R.id.categoryLunch -> "Lunch"
-                R.id.categoryDinner -> "Dinner"
-                R.id.categorySnack -> "Snack"
-                else -> ""
-            }
-        }
+        setupCategoryPills()
 
         locationInput.setOnClickListener {
             showMapPickerDialog(locationInput)
@@ -159,9 +160,9 @@ class AddEntryActivity : AppCompatActivity() {
 
         editingEntryId = intent.getStringExtra("ENTRY_ID")
         if (editingEntryId != null) {
-            screenTitle?.text = "Edit your meal"
+            screenTitle.text = "Edit your meal"
             saveButton.text = "Save Meal Entry  ✓"
-            deleteButton?.visibility = View.VISIBLE
+            deleteButton.visibility = View.VISIBLE
 
             dishNameInput.setText(intent.getStringExtra("ENTRY_NAME") ?: "")
             locationInput.setText(intent.getStringExtra("ENTRY_LOCATION") ?: "")
@@ -172,16 +173,7 @@ class AddEntryActivity : AppCompatActivity() {
             val existingCategory = intent.getStringExtra("ENTRY_CATEGORY") ?: ""
             if (existingCategory.isNotEmpty()) {
                 selectedMealCategory = existingCategory
-                val radioId = when (existingCategory.lowercase(Locale.ROOT)) {
-                    "breakfast" -> R.id.categoryBreakfast
-                    "lunch" -> R.id.categoryLunch
-                    "dinner" -> R.id.categoryDinner
-                    "snack" -> R.id.categorySnack
-                    else -> -1
-                }
-                if (radioId != -1) {
-                    categoryGroup?.check(radioId)
-                }
+                updateCategoryPillUI()
             }
 
             encodedPhotoBase64 = intent.getStringExtra("ENTRY_PHOTO")
@@ -192,7 +184,7 @@ class AddEntryActivity : AppCompatActivity() {
                 }
             }
 
-            deleteButton?.setOnClickListener {
+            deleteButton.setOnClickListener {
                 val uid = auth.currentUser?.uid ?: return@setOnClickListener
                 db.collection("users").document(uid)
                     .collection("entries").document(editingEntryId!!)
@@ -211,13 +203,52 @@ class AddEntryActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupCategoryPills() {
+        val pillMap = mapOf(
+            R.id.btnCatBreakfast to "Breakfast",
+            R.id.btnCatLunch to "Lunch",
+            R.id.btnCatDinner to "Dinner",
+            R.id.btnCatSnack to "Snack"
+        )
+        pillMap.forEach { (id, category) ->
+            findViewById<Button>(id).setOnClickListener {
+                selectedMealCategory = category
+                updateCategoryPillUI()
+            }
+        }
+    }
+
+    private fun updateCategoryPillUI() {
+        val pillMap = mapOf(
+            R.id.btnCatBreakfast to "Breakfast",
+            R.id.btnCatLunch to "Lunch",
+            R.id.btnCatDinner to "Dinner",
+            R.id.btnCatSnack to "Snack"
+        )
+        pillMap.forEach { (id, category) ->
+            val btn = findViewById<Button>(id)
+            val isSelected = category.equals(selectedMealCategory, ignoreCase = true)
+            btn.backgroundTintList = ColorStateList.valueOf(
+                Color.parseColor(if (isSelected) "#F4E2DA" else "#F5EFEA")
+            )
+            btn.setTextColor(
+                Color.parseColor(if (isSelected) "#C24F3A" else "#6E6A63")
+            )
+        }
+    }
+
     private fun showMapPickerDialog(locationInput: EditText) {
+        val osmdroidConfig = Configuration.getInstance()
+        osmdroidConfig.userAgentValue = "NomNomFoodJournalApp/2.0"
+        osmdroidConfig.osmdroidTileCache = File(cacheDir, "osmdroid_clean_tiles")
+
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_map_picker)
 
         val etSearchBranch = dialog.findViewById<EditText>(R.id.etSearchBranch)
         val btnSearchBranch = dialog.findViewById<Button>(R.id.btnSearchBranch)
+        val btnNearMe = dialog.findViewById<Button>(R.id.btnNearMe)
         val lvBranchResults = dialog.findViewById<ListView>(R.id.lvBranchResults)
         val mapView = dialog.findViewById<MapView>(R.id.osmMapView)
         val tvSelectedAddress = dialog.findViewById<TextView>(R.id.tvSelectedAddress)
@@ -225,7 +256,7 @@ class AddEntryActivity : AppCompatActivity() {
         val btnCancel = dialog.findViewById<Button>(R.id.btnCancelMap)
 
         val cleanStreetTileSource = XYTileSource(
-            "CartoVoyager",
+            "CartoVoyagerClean",
             0,
             19,
             256,
@@ -233,31 +264,58 @@ class AddEntryActivity : AppCompatActivity() {
             arrayOf(
                 "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
                 "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-                "https://c.basemaps.cartocdn.com/rastertiles/voyager/"
+                "https://c.basemaps.cartocdn.com/rastertiles/voyager/",
+                "https://d.basemaps.cartocdn.com/rastertiles/voyager/"
             )
         )
         mapView.setTileSource(cleanStreetTileSource)
         mapView.setMultiTouchControls(true)
 
-        val defaultPoint = GeoPoint(14.6507, 120.9830)
-        mapView.controller.setZoom(15.0)
+        val defaultPoint = GeoPoint(14.6507, 120.9830) // Caloocan / Metro Manila
+        mapView.controller.setZoom(16.0)
         mapView.controller.setCenter(defaultPoint)
 
-        val marker = Marker(mapView).apply {
-            position = defaultPoint
-            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            title = "Selected Location"
-        }
-        mapView.overlays.add(marker)
-
         var pickedLocationText = ""
+        var isProgrammaticMove = false
         val branchResults = mutableListOf<BranchResult>()
 
-        btnSearchBranch.setOnClickListener {
+        fun updateAddressForPoint(point: GeoPoint) {
+            tvSelectedAddress.text = "Finding address..."
+            Thread {
+                val resolved = resolveAddressFromPoint(point)
+                runOnUiThread {
+                    pickedLocationText = resolved
+                    tvSelectedAddress.text = "📍 $resolved"
+                }
+            }.start()
+        }
+
+        btnNearMe.setOnClickListener {
+            val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (hasFine || hasCoarse) {
+                val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                val loc = lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                    ?: lm.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+                if (loc != null) {
+                    val myPoint = GeoPoint(loc.latitude, loc.longitude)
+                    isProgrammaticMove = true
+                    mapView.controller.animateTo(myPoint)
+                    mapView.controller.setZoom(17.0)
+                    updateAddressForPoint(myPoint)
+                } else {
+                    Toast.makeText(this, "GPS location unavailable on emulator", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                Toast.makeText(this, "Enable location permission in app settings", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        fun performSearch() {
             val query = etSearchBranch.text.toString().trim()
             if (query.isEmpty()) {
-                etSearchBranch.error = "Enter a restaurant or branch name"
-                return@setOnClickListener
+                etSearchBranch.error = "Enter a restaurant, mall, or street"
+                return
             }
 
             btnSearchBranch.isEnabled = false
@@ -273,9 +331,9 @@ class AddEntryActivity : AppCompatActivity() {
 
                     if (branchResults.isEmpty()) {
                         lvBranchResults.visibility = View.GONE
-                        Toast.makeText(this, "No branches found. Try adding the city name.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this, "No matches found. Try adding the city (e.g. Caloocan).", Toast.LENGTH_SHORT).show()
                     } else {
-                        val labels = branchResults.map { it.displayName }
+                        val labels = branchResults.map { "${it.shortName}\n${it.displayName}" }
                         lvBranchResults.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, labels)
                         lvBranchResults.visibility = View.VISIBLE
                     }
@@ -283,26 +341,31 @@ class AddEntryActivity : AppCompatActivity() {
             }.start()
         }
 
+        btnSearchBranch.setOnClickListener { performSearch() }
+        etSearchBranch.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                performSearch()
+                true
+            } else false
+        }
+
         lvBranchResults.setOnItemClickListener { _, _, position, _ ->
             val chosen = branchResults[position]
             val point = GeoPoint(chosen.lat, chosen.lon)
-            marker.position = point
-            marker.title = chosen.shortName
+            isProgrammaticMove = true
             mapView.controller.animateTo(point)
-            mapView.controller.setZoom(17.0)
-            mapView.invalidate()
+            mapView.controller.setZoom(17.5)
 
             pickedLocationText = chosen.shortName
-            tvSelectedAddress.text = "Selected: ${chosen.shortName}"
+            tvSelectedAddress.text = "📍 ${chosen.shortName}"
             lvBranchResults.visibility = View.GONE
         }
 
         val receiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
-                marker.position = p
-                mapView.invalidate()
-                pickedLocationText = resolveAddressFromPoint(p)
-                tvSelectedAddress.text = "Selected: $pickedLocationText"
+                isProgrammaticMove = true
+                mapView.controller.animateTo(p)
+                updateAddressForPoint(p)
                 return true
             }
 
@@ -310,15 +373,29 @@ class AddEntryActivity : AppCompatActivity() {
         }
         mapView.overlays.add(MapEventsOverlay(receiver))
 
-        btnConfirm.setOnClickListener {
-            if (pickedLocationText.isEmpty()) {
-                Toast.makeText(this, "Search a branch or tap the map first", Toast.LENGTH_SHORT).show()
-            } else {
-                locationInput.setText(pickedLocationText)
-                locationInput.error = null
-                mapView.onPause()
-                dialog.dismiss()
+        mapView.addMapListener(object : MapListener {
+            override fun onScroll(event: ScrollEvent?): Boolean {
+                if (!isProgrammaticMove) {
+                    val center = mapView.mapCenter as GeoPoint
+                    pickedLocationText = "%.4f, %.4f".format(center.latitude, center.longitude)
+                    tvSelectedAddress.text = "📍 Release or tap to confirm pin..."
+                }
+                isProgrammaticMove = false
+                return true
             }
+
+            override fun onZoom(event: ZoomEvent?): Boolean = true
+        })
+
+        btnConfirm.setOnClickListener {
+            val center = mapView.mapCenter as GeoPoint
+            if (pickedLocationText.isEmpty()) {
+                pickedLocationText = resolveAddressFromPoint(center)
+            }
+            locationInput.setText(pickedLocationText)
+            locationInput.error = null
+            mapView.onPause()
+            dialog.dismiss()
         }
 
         btnCancel.setOnClickListener {
@@ -339,27 +416,42 @@ class AddEntryActivity : AppCompatActivity() {
         val list = mutableListOf<BranchResult>()
         try {
             val encoded = URLEncoder.encode(query, "UTF-8")
-            val urlStr = "https://nominatim.openstreetmap.org/search?q=$encoded&format=json&addressdetails=1&limit=6&countrycodes=ph&viewbox=120.90,14.80,121.15,14.35"
+            val urlStr = "https://photon.komoot.io/api/?q=$encoded&lat=14.6507&lon=120.9830&limit=8&lang=en"
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
-                setRequestProperty("User-Agent", "NomNomFoodJournalApp/1.0")
+                setRequestProperty("User-Agent", "NomNomFoodJournalApp/2.0")
                 connectTimeout = 8000
                 readTimeout = 8000
             }
 
             val response = conn.inputStream.bufferedReader().use { it.readText() }
-            val jsonArray = JSONArray(response)
+            val features = JSONObject(response).getJSONArray("features")
 
-            for (i in 0 until jsonArray.length()) {
-                val obj = jsonArray.getJSONObject(i)
-                val fullDisplay = obj.getString("display_name")
-                val lat = obj.getString("lat").toDouble()
-                val lon = obj.getString("lon").toDouble()
+            for (i in 0 until features.length()) {
+                val feature = features.getJSONObject(i)
+                val props = feature.getJSONObject("properties")
+                val coords = feature.getJSONObject("geometry").getJSONArray("coordinates")
+                val lon = coords.getDouble(0)
+                val lat = coords.getDouble(1)
 
-                val parts = fullDisplay.split(",").map { it.trim() }
-                val conciseName = parts.take(3).joinToString(", ")
+                val name = props.optString("name", "")
+                val street = props.optString("street", "")
+                val district = props.optString("district", props.optString("suburb", ""))
+                val city = props.optString("city", props.optString("county", ""))
 
-                list.add(BranchResult(fullDisplay, conciseName, lat, lon))
+                val shortTitle = listOf(name, street, city)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .take(2)
+                    .joinToString(", ")
+                    .ifEmpty { "%.4f, %.4f".format(lat, lon) }
+
+                val subtitle = listOf(street, district, city)
+                    .filter { it.isNotBlank() }
+                    .distinct()
+                    .joinToString(", ")
+
+                list.add(BranchResult(subtitle, shortTitle, lat, lon))
             }
         } catch (_: Exception) {
         }
@@ -373,9 +465,9 @@ class AddEntryActivity : AppCompatActivity() {
                 .getFromLocation(point.latitude, point.longitude, 1)
             if (!addresses.isNullOrEmpty()) {
                 val addr = addresses[0]
-                val street = addr.thoroughfare ?: addr.featureName ?: ""
+                val place = addr.featureName ?: addr.thoroughfare ?: ""
                 val city = addr.locality ?: addr.subAdminArea ?: ""
-                listOf(street, city).filter { it.isNotBlank() }.joinToString(", ")
+                listOf(place, city).filter { it.isNotBlank() }.distinct().joinToString(", ")
                     .ifEmpty { addr.getAddressLine(0) ?: "%.4f, %.4f".format(point.latitude, point.longitude) }
             } else {
                 "%.4f, %.4f".format(point.latitude, point.longitude)
