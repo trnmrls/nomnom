@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.view.MotionEvent
 import android.widget.CheckBox
 import android.widget.EditText
@@ -131,34 +133,42 @@ class RegisterActivity : AppCompatActivity() {
 
 fun EditText.setupPasswordVisibilityToggle() {
     this.setOnTouchListener { _, event ->
-        val drawableEndIndex = 2
-
         if (event.action == MotionEvent.ACTION_UP) {
-            val drawableEnd = this.compoundDrawables[drawableEndIndex]
+            val drawableEnd = this.compoundDrawablesRelative[2] ?: this.compoundDrawables[2]
             if (drawableEnd != null) {
-                val tapArea = this.right - this.paddingEnd - drawableEnd.bounds.width()
-                if (event.rawX >= tapArea) {
+                val isRtl = this.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+                val tapArea = if (isRtl) {
+                    event.rawX <= (this.left + this.paddingStart + drawableEnd.bounds.width())
+                } else {
+                    event.rawX >= (this.right - this.paddingEnd - drawableEnd.bounds.width())
+                }
 
-                    val isCurrentlyVisible = this.inputType == (InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
+                if (tapArea) {
+                    val isCurrentlyVisible = this.transformationMethod is HideReturnsTransformationMethod
+
+                    val startDrawable = this.compoundDrawablesRelative[0] ?: this.compoundDrawables[0]
+                    val topDrawable = this.compoundDrawablesRelative[1] ?: this.compoundDrawables[1]
+                    val bottomDrawable = this.compoundDrawablesRelative[3] ?: this.compoundDrawables[3]
 
                     if (isCurrentlyVisible) {
-                        // Hide Password
-                        this.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-                        this.setCompoundDrawablesWithIntrinsicBounds(
-                            0, 0, R.drawable.ic_visibility_off, 0
+                        this.transformationMethod = PasswordTransformationMethod.getInstance()
+                        this.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                            startDrawable,
+                            topDrawable,
+                            androidx.core.content.ContextCompat.getDrawable(this.context, R.drawable.ic_visibility_off),
+                            bottomDrawable
                         )
                     } else {
-                        // Show Password
-                        this.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-                        this.setCompoundDrawablesWithIntrinsicBounds(
-                            0, 0, R.drawable.ic_visibility, 0
+                        this.transformationMethod = HideReturnsTransformationMethod.getInstance()
+                        this.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                            startDrawable,
+                            topDrawable,
+                            androidx.core.content.ContextCompat.getDrawable(this.context, R.drawable.ic_visibility),
+                            bottomDrawable
                         )
                     }
 
-                    this.typeface = android.graphics.Typeface.DEFAULT
-
-                    this.setSelection(this.text.length)
-
+                    this.setSelection(this.text?.length ?: 0)
                     return@setOnTouchListener true
                 }
             }

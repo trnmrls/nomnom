@@ -44,6 +44,8 @@ class LoginActivity : AppCompatActivity() {
         val tvForgotPassword = findViewById<TextView>(R.id.tvForgotPassword)
         val llCreateAccount = findViewById<LinearLayout>(R.id.llCreateAccount)
 
+        etPassword.setupPasswordVisibilityToggle()
+
         btnLogin.setOnClickListener {
             val email = etEmail.text.toString().trim()
             val password = etPassword.text.toString().trim()
