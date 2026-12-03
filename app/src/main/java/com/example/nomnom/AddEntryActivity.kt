@@ -111,7 +111,7 @@ class AddEntryActivity : AppCompatActivity() {
         val saveButton = findViewById<Button>(R.id.saveEntryButton)
         val deleteButton = findViewById<Button>(R.id.deleteEntryButton)
 
-        findViewById<TextView>(R.id.backButton).setOnClickListener { finish() }
+        findViewById<ImageView>(R.id.backButton).setOnClickListener { finish() }
 
         findViewById<Button>(R.id.uploadPhotoButton).setOnClickListener {
             photoPicker.launch("image/*")
