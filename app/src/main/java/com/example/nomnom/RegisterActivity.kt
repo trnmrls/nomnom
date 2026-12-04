@@ -109,7 +109,10 @@ class RegisterActivity : AppCompatActivity() {
                             
                             val userMap = hashMapOf(
                                 "username" to username,
-                                "email" to email
+                                "email" to email,
+                                "bio" to "Collecting good food & little joys.",
+                                "phone" to "",
+                                "dob" to ""
                             )
                             
                             db.collection("users").document(user.uid)
