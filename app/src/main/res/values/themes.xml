@@ -1,11 +1,37 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
     <style name="Base.Theme.Nomnom" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Brand Primary & Secondary Colors -->
         <item name="colorPrimary">#C24F3A</item>
         <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#F4E2DA</item>
+        <item name="colorOnPrimaryContainer">#C24F3A</item>
+
+        <!-- Bottom Navigation Active Indicator Pill -->
         <item name="colorSecondaryContainer">#F4E2DA</item>
         <item name="colorOnSecondaryContainer">#C24F3A</item>
-        <item name="colorSurfaceContainer">#FAF8F3</item>
+
+        <!-- Warm Cream Surface -->
+        <item name="colorSurface">#FDF9F6</item>
+        <item name="colorOnSurface">#2C2B29</item>
+        <item name="colorOnSurfaceVariant">#6E6A63</item>
+
+        <!-- Terracotta Date & Time Picker Dialogs -->
+        <item name="android:datePickerDialogTheme">@style/NomNomPickerDialogTheme</item>
+        <item name="android:timePickerDialogTheme">@style/NomNomPickerDialogTheme</item>
+    </style>
+
+    <style name="NomNomPickerDialogTheme" parent="ThemeOverlay.MaterialComponents.Dialog">
+        <!-- Header banner, selected date circle, and clock selector -->
+        <item name="colorAccent">#C24F3A</item>
+        <item name="colorPrimary">#C24F3A</item>
+        <item name="colorPrimaryDark">#A63F2C</item>
+        <!-- Cancel / OK buttons -->
+        <item name="android:buttonBarPositiveButtonStyle">@style/NomNomPickerButton</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/NomNomPickerButton</item>
+    </style>
+
+    <style name="NomNomPickerButton" parent="Widget.MaterialComponents.Button.TextButton.Dialog">
+        <item name="android:textColor">#C24F3A</item>
     </style>
 
     <style name="Theme.Nomnom" parent="Base.Theme.Nomnom" />
