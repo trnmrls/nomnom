@@ -117,6 +117,10 @@ class UserProfileActivity : AppCompatActivity() {
         btnEditProfile.setOnClickListener {
             startActivity(Intent(this, EditProfileActivity::class.java))
         }
+
+        findViewById<LinearLayout>(R.id.btnAddEntryProfile)?.setOnClickListener {
+            startActivity(Intent(this, AddEntryActivity::class.java))
+        }
     }
 
     override fun onResume() {

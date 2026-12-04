@@ -101,93 +101,66 @@
 
             </LinearLayout>
 
-            <!-- Palate Preferences -->
-            <RelativeLayout
+            <!-- Quick Add Entry Banner -->
+            <LinearLayout
+                android:id="@+id/btnAddEntryProfile"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="32dp">
+                android:layout_marginTop="24dp"
+                android:background="@drawable/bg_card"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:padding="16dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:background="@drawable/circle_terracotta_bg"
+                    android:src="@drawable/ic_add_nav"
+                    android:padding="9dp"
+                    app:tint="#FFFFFF" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:layout_marginStart="14dp"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Add New Entry"
+                        android:textColor="#2C2B29"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Capture your latest delicious meal"
+                        android:textColor="#898782"
+                        android:textSize="12sp"
+                        android:layout_marginTop="2dp" />
+                </LinearLayout>
+
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Palate Preferences"
-                    android:textColor="#2C2B29"
-                    android:textSize="18sp"
+                    android:text="+"
+                    android:textColor="#C24F3A"
+                    android:textSize="24sp"
                     android:textStyle="bold"
-                    android:layout_centerVertical="true"/>
-
-                <ImageView
-                    android:layout_width="24dp"
-                    android:layout_height="24dp"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:src="@drawable/ic_add_circle"
-                    app:tint="#898782"/>
-            </RelativeLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:layout_marginTop="16dp">
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:background="@drawable/bg_chip_green"
-                        android:text="Leaf Japanese"
-                        android:gravity="center"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="#33691E"
-                        android:textSize="12sp"/>
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:layout_marginStart="8dp"
-                        android:background="@drawable/bg_chip_yellow"
-                        android:text="Bread Artisan Bakery"
-                        android:gravity="center"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="#827717"
-                        android:textSize="12sp"/>
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:layout_marginTop="8dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:background="@drawable/bg_chip_red"
-                        android:text="Fork Mediterranean"
-                        android:gravity="center"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="#B71C1C"
-                        android:textSize="12sp"/>
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="32dp"
-                        android:layout_marginStart="8dp"
-                        android:background="@drawable/bg_chip_gray"
-                        android:text="Plant-forward"
-                        android:gravity="center"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="#424242"
-                        android:textSize="12sp"/>
-                </LinearLayout>
+                    android:layout_marginEnd="6dp" />
             </LinearLayout>
 
+            <!-- Top Rated Diary Entries Header -->
             <RelativeLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="32dp">
+                android:layout_marginTop="28dp">
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
