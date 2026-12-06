@@ -42,13 +42,13 @@ class TopEntryAdapter(
                 if (bitmap != null) {
                     holder.photo.setImageBitmap(bitmap)
                 } else {
-                    holder.photo.setImageResource(R.drawable.ic_dining)
+                    holder.photo.setImageResource(android.R.drawable.ic_menu_gallery)
                 }
             } catch (_: Exception) {
-                holder.photo.setImageResource(R.drawable.ic_dining)
+                holder.photo.setImageResource(android.R.drawable.ic_menu_gallery)
             }
         } else {
-            holder.photo.setImageResource(R.drawable.ic_dining)
+            holder.photo.setImageResource(android.R.drawable.ic_menu_gallery)
         }
 
         holder.itemView.setOnClickListener {

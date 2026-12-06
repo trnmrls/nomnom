@@ -53,9 +53,10 @@
                 android:id="@+id/ivHeaderIcon"
                 android:layout_width="56dp"
                 android:layout_height="56dp"
-                android:background="@drawable/bg_icon_register"
-                android:padding="16dp"
-                android:src="@drawable/ic_dining"
+                android:background="@drawable/circle_terracotta_bg"
+                android:padding="14dp"
+                android:src="@drawable/ic_person"
+                app:tint="#FFFFFF"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent" />
