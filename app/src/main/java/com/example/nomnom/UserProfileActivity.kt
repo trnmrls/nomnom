@@ -20,7 +20,8 @@ class UserProfileActivity : AppCompatActivity() {
 
     private val dummyEntries = listOf(
         FoodEntry("1", "Truffle Mushroom Risotto", "Dinner", "Osteria Bellini", 5.0f),
-        FoodEntry("2", "Pistachio Gelato", "Snack", "Dolce Luna Bakery", 5.0f)
+        FoodEntry("2", "Pistachio Gelato", "Snack", "Dolce Luna Bakery", 5.0f),
+        FoodEntry("3", "Golden Turmeric Salmon", "Lunch", "The Coastal Table", 4.8f)
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -154,15 +155,15 @@ class UserProfileActivity : AppCompatActivity() {
                                 null
                             }
                         }
-                        // Truly sort by highest rating descending
+                        // Truly sort by highest rating descending and take top 3
                         val sortedTopEntries = realEntries.sortedByDescending { it.rating }
-                        adapter.updateEntries(sortedTopEntries.take(5))
+                        adapter.updateEntries(sortedTopEntries.take(3))
                     } else {
-                        adapter.updateEntries(dummyEntries)
+                        adapter.updateEntries(dummyEntries.take(3))
                     }
                 }
                 .addOnFailureListener {
-                    adapter.updateEntries(dummyEntries)
+                    adapter.updateEntries(dummyEntries.take(3))
                 }
         }
     }
