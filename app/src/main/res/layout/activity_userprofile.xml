@@ -160,14 +160,6 @@
                     android:textSize="18sp"
                     android:textStyle="bold"
                     android:layout_centerVertical="true"/>
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_alignParentEnd="true"
-                    android:layout_centerVertical="true"
-                    android:text="Last 30 Days"
-                    android:textColor="#898782"
-                    android:textSize="12sp"/>
             </RelativeLayout>
 
             <androidx.recyclerview.widget.RecyclerView
