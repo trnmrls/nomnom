@@ -8,7 +8,9 @@
     android:background="@drawable/bg_card"
     android:orientation="horizontal"
     android:padding="16dp"
-    android:gravity="center_vertical">
+    android:gravity="center_vertical"
+    android:clickable="true"
+    android:focusable="true">
 
     <androidx.cardview.widget.CardView
         android:layout_width="64dp"
@@ -73,12 +75,5 @@
                 android:layout_marginStart="4dp"/>
         </LinearLayout>
     </LinearLayout>
-
-    <ImageView
-        android:layout_width="24dp"
-        android:layout_height="24dp"
-        android:src="@drawable/ic_bookmark"
-        app:tint="#898782"
-        android:layout_marginStart="8dp"/>
 
 </LinearLayout>

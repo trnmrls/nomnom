@@ -19,8 +19,8 @@ class UserProfileActivity : AppCompatActivity() {
     private lateinit var adapter: TopEntryAdapter
 
     private val dummyEntries = listOf(
-        FoodEntry("1", "Truffle Mushroom Risotto", "Friday Dinner", "Osteria Bellini", 5.0f),
-        FoodEntry("2", "Pistachio Gelato", "Sunday Stroll", "Dolce Luna Bakery", 5.0f)
+        FoodEntry("1", "Truffle Mushroom Risotto", "Dinner", "Osteria Bellini", 5.0f),
+        FoodEntry("2", "Pistachio Gelato", "Snack", "Dolce Luna Bakery", 5.0f)
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -65,41 +65,20 @@ class UserProfileActivity : AppCompatActivity() {
         }
 
         rvTopEntries.layoutManager = LinearLayoutManager(this)
-        adapter = TopEntryAdapter(emptyList())
-        rvTopEntries.adapter = adapter
-
-        val currentUser = FirebaseAuth.getInstance().currentUser
-        if (currentUser != null) {
-            tvEmail.text = currentUser.email
-
-            val db = FirebaseFirestore.getInstance()
-
-            db.collection("users").document(currentUser.uid).collection("entries")
-                .get()
-                .addOnSuccessListener { querySnapshot ->
-                    if (!querySnapshot.isEmpty) {
-                        val realEntries = querySnapshot.documents.mapNotNull { doc ->
-                            try {
-                                FoodEntry(
-                                    id = doc.id,
-                                    name = doc.getString("name") ?: "",
-                                    category = doc.getString("category") ?: "",
-                                    location = doc.getString("location") ?: "",
-                                    rating = (doc.getDouble("rating") ?: 0.0).toFloat()
-                                )
-                            } catch (e: Exception) {
-                                null
-                            }
-                        }
-                        adapter.updateEntries(realEntries.take(2))
-                    } else {
-                        adapter.updateEntries(dummyEntries)
-                    }
-                }
-                .addOnFailureListener {
-                    adapter.updateEntries(dummyEntries)
-                }
+        adapter = TopEntryAdapter(emptyList()) { entry ->
+            val intent = Intent(this, AddEntryActivity::class.java).apply {
+                putExtra("ENTRY_ID", entry.id)
+                putExtra("ENTRY_NAME", entry.name)
+                putExtra("ENTRY_CATEGORY", entry.category)
+                putExtra("ENTRY_LOCATION", entry.location)
+                putExtra("ENTRY_RATING", entry.rating)
+                putExtra("ENTRY_DATE", entry.date)
+                putExtra("ENTRY_TIME", entry.time)
+                putExtra("ENTRY_PHOTO", entry.photoUri)
+            }
+            startActivity(intent)
         }
+        rvTopEntries.adapter = adapter
 
         btnLogout.setOnClickListener {
             getSharedPreferences("LoginPrefs", MODE_PRIVATE)
@@ -129,11 +108,15 @@ class UserProfileActivity : AppCompatActivity() {
         findViewById<BottomNavigationView>(R.id.bottomNavigation).selectedItemId = R.id.nav_profile
 
         val tvUsername = findViewById<TextView>(R.id.tvUsername)
+        val tvEmail = findViewById<TextView>(R.id.tvEmail)
         val tvBio = findViewById<TextView>(R.id.tvBio)
 
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser != null) {
+            tvEmail.text = currentUser.email
+
             val db = FirebaseFirestore.getInstance()
+
             db.collection("users").document(currentUser.uid)
                 .get()
                 .addOnSuccessListener { document ->
@@ -149,6 +132,37 @@ class UserProfileActivity : AppCompatActivity() {
                 }
                 .addOnFailureListener {
                     tvUsername.text = currentUser.displayName ?: "Foodie"
+                }
+
+            db.collection("users").document(currentUser.uid).collection("entries")
+                .get()
+                .addOnSuccessListener { querySnapshot ->
+                    if (!querySnapshot.isEmpty) {
+                        val realEntries = querySnapshot.documents.mapNotNull { doc ->
+                            try {
+                                FoodEntry(
+                                    id = doc.id,
+                                    name = doc.getString("name") ?: "",
+                                    category = doc.getString("category") ?: "",
+                                    location = doc.getString("location") ?: "",
+                                    rating = (doc.getDouble("rating") ?: 0.0).toFloat(),
+                                    photoUri = doc.getString("photoUri"),
+                                    date = doc.getString("date") ?: "",
+                                    time = doc.getString("time") ?: ""
+                                )
+                            } catch (_: Exception) {
+                                null
+                            }
+                        }
+                        // Truly sort by highest rating descending
+                        val sortedTopEntries = realEntries.sortedByDescending { it.rating }
+                        adapter.updateEntries(sortedTopEntries.take(5))
+                    } else {
+                        adapter.updateEntries(dummyEntries)
+                    }
+                }
+                .addOnFailureListener {
+                    adapter.updateEntries(dummyEntries)
                 }
         }
     }

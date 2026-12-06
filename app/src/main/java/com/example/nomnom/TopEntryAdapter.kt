@@ -1,16 +1,21 @@
 package com.example.nomnom
 
+import android.graphics.BitmapFactory
+import android.util.Base64
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
 class TopEntryAdapter(
-    private var entries: List<FoodEntry>
+    private var entries: List<FoodEntry>,
+    private val onItemClick: ((FoodEntry) -> Unit)? = null
 ) : RecyclerView.Adapter<TopEntryAdapter.TopEntryViewHolder>() {
 
     class TopEntryViewHolder(view: View) : RecyclerView.ViewHolder(view) {
+        val photo: ImageView = view.findViewById(R.id.ivEntryPhoto)
         val title: TextView = view.findViewById(R.id.tvEntryTitle)
         val subtitle: TextView = view.findViewById(R.id.tvEntrySubtitle)
         val rating: TextView = view.findViewById(R.id.tvRating)
@@ -24,8 +29,31 @@ class TopEntryAdapter(
     override fun onBindViewHolder(holder: TopEntryViewHolder, position: Int) {
         val entry = entries[position]
         holder.title.text = entry.name
-        holder.subtitle.text = "${entry.location} • ${entry.category}"
-        holder.rating.text = entry.rating.toString()
+
+        val subText = listOf(entry.location, entry.category).filter { it.isNotBlank() }.joinToString(" • ")
+        holder.subtitle.text = if (subText.isNotBlank()) subText else "Nomnom Journal"
+
+        holder.rating.text = "%.1f".format(entry.rating)
+
+        if (!entry.photoUri.isNullOrEmpty()) {
+            try {
+                val bytes = Base64.decode(entry.photoUri, Base64.DEFAULT)
+                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                if (bitmap != null) {
+                    holder.photo.setImageBitmap(bitmap)
+                } else {
+                    holder.photo.setImageResource(R.drawable.ic_dining)
+                }
+            } catch (_: Exception) {
+                holder.photo.setImageResource(R.drawable.ic_dining)
+            }
+        } else {
+            holder.photo.setImageResource(R.drawable.ic_dining)
+        }
+
+        holder.itemView.setOnClickListener {
+            onItemClick?.invoke(entry)
+        }
     }
 
     override fun getItemCount() = entries.size
