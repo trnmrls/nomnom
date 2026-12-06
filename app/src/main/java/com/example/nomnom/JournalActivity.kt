@@ -147,7 +147,7 @@ class JournalActivity : AppCompatActivity() {
 
                 foodEntries.clear()
                 if (snapshot != null) {
-                    for (doc in snapshot.documents) {
+                    for (doc in snapshot.documents.reversed()) {
                         val entry = FoodEntry(
                             id = doc.id,
                             name = doc.getString("name") ?: "",
